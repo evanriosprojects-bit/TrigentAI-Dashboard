@@ -62,7 +62,7 @@ export function DashboardLayout() {
   };
 
   return (
-    <div className="h-screen flex flex-col md:flex-row bg-gray-50 dark:bg-gray-900">
+    <div className="h-screen flex flex-col md:flex-row bg-gray-50 dark:bg-[#060703]">
       {/* Mobile overlay for sidebar */}
       {isMobile && !sidebarCollapsed && (
         <div 
@@ -79,7 +79,7 @@ export function DashboardLayout() {
       {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden w-full">
         <TopNavigation />
-        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 dark:bg-gray-900">
+        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 dark:bg-[#060703]">
           <div className="container mx-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8">
             {renderContent()}
           </div>

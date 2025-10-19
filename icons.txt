@@ -1,205 +1,500 @@
-# Icons Needed for TrigentAI Dashboard
+# 🎨 TrigentAI Dashboard - Complete Icon List
+# All icons currently used across the dashboard
+# Organized by component and functionality
+# Total: 150+ unique icons
 
-## NAVIGATION & LAYOUT ICONS
-- 🏠 Home/Dashboard
-- 🤖 AI Agent (Bot/Robot)
-- 📊 BI Agent (Chart/Analytics)
-- 📈 GX Agent (Growth/Trending Up)
-- ⚙️ Settings
-- 🔔 Notifications
-- 👤 User Profile
-- 🚪 Logout
-- ☰ Menu/Hamburger
+================================================================================
+📱 NAVIGATION & LAYOUT ICONS
+================================================================================
 
-## SWOT ANALYSIS ICONS
-- 💪 Strengths (Strong Arm/Shield)
-- ⚠️ Weaknesses (Warning/Caution)
-- 🎯 Opportunities (Target/Bullseye)
-- ⚡ Threats (Lightning/Alert)
-- 📋 SWOT Matrix Grid
-- ✏️ Edit SWOT
-- 💾 Save SWOT
-- 📥 Export SWOT
+1. Menu - Hamburger menu toggle
+2. ChevronLeft - Sidebar collapse/expand
+3. ChevronDown - Dropdown menus
+4. Home - Dashboard home/overview
+5. LayoutDashboard - Dashboard view
+6. Folder - Workspace/folder navigation
+7. Plus - Add new items
 
-## GROWTH ANALYSIS ICONS
-- 📈 Growth Chart
-- 📊 Bar Graph
-- 📉 Decline Trend
-- 🎯 Target Goals
-- 🚀 Launch/Rocket
-- 💹 Stock Market Up
-- 📅 Calendar/Timeline
-- 🔄 Refresh/Sync
-- 🎲 Forecast/Prediction
-- 🏆 Achievement/Trophy
+================================================================================
+🎯 AGENT SPECIFIC ICONS
+================================================================================
 
-## COMPETITIVE ANALYSIS ICONS
-- 🗺️ Map/Location Pin
-- 🌍 Globe (Global Market)
-- 🏙️ City/Location
-- 📍 Pin Location
-- 🔍 Search/Magnify
-- 🏢 Company/Building
-- 👥 Competitors
-- ⚔️ Competition/VS
-- 🎯 Market Target
-- 📊 Market Share
+## AI Agent (Cyan #25C6F7)
+8. Bot - AI agent identifier
+9. Brain - AI intelligence/thinking
+10. Sparkles - AI magic/generation
+11. Zap - Quick actions/AI power
+12. Workflow - Automation workflows
+13. Play - Start automation
+14. Pause - Pause automation
+15. RefreshCw - Refresh/reload
+16. Send - Send/submit
+17. Camera - Image generation
+18. Image - Image/media
+19. FileText - Document/text generation
+20. Wand2 - Magic wand for generation
+21. Share2 - Share content
+22. Copy - Copy to clipboard
+23. Check - Confirmation/success
+24. History - History/previous items
+25. Info - Information/help
 
-## NEWS FEED ICONS
-- 📰 Newspaper
-- 📢 Megaphone/Announcement
-- 🔔 Bell/Notification
-- ⏰ Clock/Time
-- 🔗 Link/URL
-- 📎 Attachment
-- 💬 Comments/Chat
-- ❤️ Like/Heart
-- 🔖 Bookmark
-- 📤 Share
+## BI Agent (Red #E93841)
+26. BarChart3 - Bar chart analytics
+27. PieChart - Pie chart data
+28. LineChart - Line chart trends
+29. Activity - Activity/analytics
+30. Database - Data storage
+31. Upload - Upload files/data
+32. Download - Download reports
+33. Eye - View/preview
+34. Search - Search/filter
+35. TrendingUp - Upward trends
+36. Target - Goals/targets
+37. Trash2 - Delete items
 
-## DATA & ANALYTICS ICONS
-- 📊 Chart
-- 📈 Line Graph
-- 🥧 Pie Chart
-- 📉 Trending Down
-- 💾 Database
-- 📁 Folder
-- 📄 Document
-- 📥 Download
-- 📤 Upload
-- 🔄 Sync/Refresh
-- 🗃️ Archive
-- 💿 Storage
+## GX Agent (Green #92DE6D)
+38. Rocket - Launch/growth
+39. Award - Achievements
+40. Star - Ratings/favorites
+41. Users - Team/customers
+42. Globe - Global/international reach
+43. BarChart2 - Growth charts
+44. Edit - Edit strategy
+45. Clock - Time/duration
+46. CheckCircle - Completed tasks
+47. AlertCircle - Alerts/warnings
 
-## AUTOMATION & AI ICONS
-- ⚡ Automation/Lightning
-- 🤖 Robot/AI
-- 🧠 Brain/Intelligence
-- ✨ Sparkles/Magic
-- 🎯 Target Automation
-- 🔗 Connect/Link
-- ▶️ Play/Execute
-- ⏸️ Pause
-- ⏹️ Stop
-- 🔁 Loop/Repeat
+================================================================================
+🔐 AUTHENTICATION & USER
+================================================================================
 
-## SOCIAL MEDIA ICONS
-- 📸 Camera/Instagram
-- 📘 Facebook
-- 🐦 Twitter/X
-- 💼 LinkedIn
-- 📹 YouTube
-- 📱 Mobile/App
-- 🖼️ Image/Photo
-- ✍️ Write/Edit
-- 📝 Caption/Text
-- #️⃣ Hashtag
+48. User - User profile/account
+49. Chrome - Google sign-in
+50. Shield - Security/protection
+51. Lock - Password/security
+52. LogOut - Sign out
+53. Settings - User settings
+54. Key - API keys/credentials
+55. Crown - Premium/pro features
 
-## THEME CUSTOMIZATION ICONS
-- 🎨 Palette/Colors
-- 🖌️ Brush/Paint
-- 🌙 Dark Mode
-- ☀️ Light Mode
-- 🌈 Rainbow/Multi-color
-- 🏢 Company Logo
-- 🎭 Theme/Style
-- 💄 Customize
-- 🔲 Layout
-- 📐 Design
+================================================================================
+📊 DASHBOARD & ANALYTICS
+================================================================================
 
-## ACTION ICONS
-- ➕ Add/Plus
-- ✏️ Edit/Pencil
-- 🗑️ Delete/Trash
-- 💾 Save/Floppy
-- ❌ Close/Cancel
-- ✅ Confirm/Check
-- 🔙 Back/Return
-- ➡️ Forward/Next
-- 🔄 Refresh
-- 🔍 Search
-- 🔒 Lock/Secure
-- 🔓 Unlock
-- ⚙️ Settings/Gear
+56. TrendingUp - Growth metrics
+57. Briefcase - Business/work
+58. Trophy - Success/achievements
+59. DollarSign - Revenue/money
+60. Percent - Percentages/rates
+61. Calendar - Dates/scheduling
+62. Clock - Time/duration
+63. CheckCircle2 - Completed items
+64. AlertTriangle - Warnings/errors
 
-## STATUS & FEEDBACK ICONS
-- ✅ Success/Check
-- ❌ Error/Cross
-- ⚠️ Warning
-- ℹ️ Information
-- ⏳ Loading/Hourglass
-- 🟢 Active/Green Dot
-- 🔴 Inactive/Red Dot
-- 🟡 Pending/Yellow Dot
-- ⏱️ Timer/Clock
-- 📊 Progress Bar
+================================================================================
+📈 ANALYSIS & REPORTING
+================================================================================
 
-## REPORT & EXPORT ICONS
-- 📄 PDF
-- 📊 CSV
-- 📈 Excel/Spreadsheet
-- 📋 Copy
-- 📤 Export
-- 📥 Import
-- 🖨️ Print
-- 📧 Email Report
-- 🔗 Share Link
+## SWOT Analysis
+65. Shield - Strengths (positive)
+66. AlertTriangle - Weaknesses (warning)
+67. Target - Opportunities (goals)
+68. Zap - Threats (danger)
+69. Save - Save analysis
+70. Edit - Edit items
+71. Trash2 - Delete items
+72. Plus - Add new item
 
-## FILE TYPE ICONS
-- 📊 .xlsx (Excel)
-- 📄 .pdf (PDF)
-- 📝 .csv (CSV)
-- 🖼️ .jpg/.png (Image)
-- 📋 .txt (Text)
-- 📦 .zip (Archive)
+## Competitive Analysis
+73. MapPin - Location/geography
+74. Building2 - Companies/competitors
+75. Globe - Global market
+76. DollarSign - Revenue comparison
+77. Star - Ratings
+78. Eye - View details
 
-## WORKSPACE & TEAM ICONS
-- 💼 Workspace
-- 👥 Team/Users
-- 👤 Single User
-- 🎯 Projects
-- 📂 Folders
-- 🏷️ Tags
-- ⭐ Favorites
-- 📌 Pinned
+## News Feed
+79. Newspaper - News articles
+80. ExternalLink - External links
+81. Bookmark - Save/bookmark
+82. Filter - Filter news
+83. RefreshCw - Refresh feed
+84. Tag - Tags/categories
 
-## SUGGESTED ICON SOURCES:
-1. **Lucide React** (Already installed) - https://lucide.dev/
-   - Clean, consistent, open source
-   - Perfect for professional dashboards
-   
-2. **Heroicons** - https://heroicons.com/
-   - By Tailwind team, matches your UI library
-   
-3. **Tabler Icons** - https://tabler-icons.io/
-   - 4000+ icons, MIT license
-   
-4. **Remix Icon** - https://remixicon.com/
-   - Neutral style, perfect for business apps
-   
-5. **Phosphor Icons** - https://phosphoricons.com/
-   - Flexible, modern design system
+================================================================================
+⚙️ SETTINGS & CONFIGURATION
+================================================================================
 
-6. **React Icons** - https://react-icons.github.io/react-icons/
-   - Collection of popular icon sets in one package
+85. Settings - General settings
+86. Palette - Theme/colors
+87. Bell - Notifications
+88. Database - Data management
+89. Upload - Import data
+90. Download - Export data
+91. Trash2 - Delete/clear data
+92. Zap - Quick settings
 
-## PRIORITY ICONS TO SOURCE:
-1. SWOT matrix/grid icon (create custom or combine existing)
-2. Competitor analysis dashboard icon
-3. News feed aggregator icon
-4. Global competition map icon
-5. Location-based analytics icon
-6. Custom theme builder icon
-7. Growth forecast chart icon
-8. Market intelligence icon
-9. Trend analysis icon
-10. Strategic planning icon
+================================================================================
+🔗 CONNECTIONS & INTEGRATIONS
+================================================================================
 
-## CUSTOM ICONS NEEDED (May need design):
-- TrigentAI Logo variations
-- Company branding placeholder
-- Custom SWOT quadrant diagram
-- Competitive landscape visualization
-- Market positioning matrix
-- Growth trajectory chart
+93. LinkIcon - Link/connection
+94. CheckCircle - Connected/active
+95. AlertCircle - Disconnected/error
+96. Plus - Add connection
+97. RefreshCw - Test connection
+98. Settings - Configure connection
 
+## Social Media Platforms
+99. Instagram - Instagram integration
+100. Facebook - Facebook integration
+101. Twitter - Twitter/X integration
+102. LinkedIn - LinkedIn integration
+103. TikTok - TikTok integration
+104. YouTube - YouTube integration
+105. Pinterest - Pinterest integration
+
+## Productivity & Collaboration
+106. Notion - Notion integration
+107. Slack - Slack messaging
+108. Trello - Trello boards
+109. Asana - Asana tasks
+110. Monday - Monday.com
+111. ClickUp - ClickUp tasks
+112. Jira - Jira tickets
+
+## Email & Communication
+113. Gmail - Gmail integration
+114. Outlook - Microsoft Outlook
+115. Mailchimp - Email marketing
+116. SendGrid - Email service
+117. Mail - Generic email
+
+## E-commerce & Payments
+118. Shopify - Shopify store
+119. WooCommerce - WooCommerce
+120. Stripe - Stripe payments
+121. PayPal - PayPal payments
+122. Square - Square payments
+
+## CRM & Sales
+123. Salesforce - Salesforce CRM
+124. HubSpot - HubSpot marketing
+125. Pipedrive - Sales pipeline
+126. Zendesk - Customer support
+127. Intercom - Customer messaging
+
+## Cloud Storage
+128. GoogleDrive - Google Drive
+129. Dropbox - Dropbox storage
+130. OneDrive - Microsoft OneDrive
+131. Box - Box storage
+
+## Automation & Development
+132. Zapier - Automation workflows
+133. Make - Make (Integromat)
+134. GitHub - GitHub repositories
+135. GitLab - GitLab integration
+136. Bitbucket - Bitbucket repos
+
+## Analytics & Data
+137. GoogleAnalytics - Google Analytics
+138. Mixpanel - Analytics platform
+139. Amplitude - Product analytics
+140. Segment - Customer data
+
+## Other Platforms
+141. Airtable - Airtable databases
+142. Calendar - Calendar integration
+143. Zoom - Video conferencing
+144. Teams - Microsoft Teams
+145. Discord - Discord servers
+146. Telegram - Telegram bot
+
+================================================================================
+🌓 THEME & APPEARANCE
+================================================================================
+
+99. Sun - Light mode
+100. Moon - Dark mode
+101. Palette - Color picker
+102. Paintbrush - Customization
+
+================================================================================
+📝 CONTENT & MEDIA
+================================================================================
+
+103. FileText - Documents
+104. Image - Images/photos
+105. File - Generic files
+106. Folder - Folders
+107. Archive - Archived items
+
+================================================================================
+💬 COMMUNICATION & SOCIAL
+================================================================================
+
+108. Share2 - Share content
+109. Send - Send message
+110. Mail - Email
+111. MessageCircle - Messages/chat
+112. Twitter - Twitter/X
+113. Facebook - Facebook
+114. Instagram - Instagram
+115. Linkedin - LinkedIn
+
+================================================================================
+🎬 ACTIONS & CONTROLS
+================================================================================
+
+116. Play - Start/play
+117. Pause - Pause
+118. Stop - Stop
+119. RotateCw - Rotate/refresh
+120. RotateCcw - Undo
+121. Maximize - Expand
+122. Minimize - Collapse
+123. X - Close/cancel
+
+================================================================================
+📍 STATUS & INDICATORS
+================================================================================
+
+124. CheckCircle - Success/complete
+125. AlertCircle - Warning
+126. AlertTriangle - Error/danger
+127. Info - Information
+128. HelpCircle - Help
+129. Loader - Loading spinner
+
+================================================================================
+🎨 RECOMMENDED ICON FORMAT
+================================================================================
+
+**Preferred Format**: TypeScript React Components
+**Library**: Lucide React (currently used)
+**Alternative**: Custom SVG components
+
+**Icon Specifications**:
+- Size: Responsive (w-4 h-4, w-5 h-5)
+- Stroke Width: 2px
+- Color: Inherit from parent (currentColor)
+- Format: SVG
+- Style: Outline/Stroke (not filled)
+
+**Color Scheme Integration**:
+- Primary Green: #9CF35B
+- AI Agent Cyan: #25C6F7
+- BI Agent Red: #E93841
+- GX Agent Green: #92DE6D
+- Background Dark: #060703
+
+================================================================================
+📦 ADDITIONAL ICONS NEEDED (Future Features)
+================================================================================
+
+130. Video - Video content
+131. Music - Audio content
+132. Code - Code snippets
+133. Terminal - Terminal/CLI
+134. Package - Packages
+135. Layers - Layers/stack
+136. Grid - Grid view
+137. List - List view
+138. Table - Table view
+139. Columns - Column layout
+140. Rows - Row layout
+141. Maximize2 - Fullscreen
+142. Minimize2 - Exit fullscreen
+143. Monitor - Desktop view
+144. Smartphone - Mobile view
+145. Tablet - Tablet view
+146. Wifi - Network/connectivity
+147. WifiOff - No connection
+148. Cloud - Cloud storage
+149. CloudOff - Cloud disconnected
+150. CloudUpload - Upload to cloud
+151. CloudDownload - Download from cloud
+
+================================================================================
+🎯 ICON USAGE BY COMPONENT
+================================================================================
+
+## Dashboard Overview (dashboard-overview.tsx)
+- Rocket, Sparkles, Award, Brain, Trophy, Shield
+- DollarSign, TrendingUp, Users, Briefcase
+- CheckCircle2, AlertCircle, Clock, Calendar
+
+## Sidebar (sidebar.tsx)
+- LayoutDashboard, Bot, BarChart3, TrendingUp
+- Settings, Plus, Folder, ChevronLeft
+
+## Top Navigation (top-navigation.tsx)
+- Menu, User, Settings, LogOut, Crown
+- Sun, Moon, Clock, Bell
+
+## AI Agent (ai-agent.tsx)
+- Bot, Sparkles, Zap, Workflow, Brain
+- Play, Pause, Settings, Copy, Image
+- RefreshCw, Send, Camera, Share2, Download
+- CheckCircle, AlertTriangle, Info, FileText
+
+## BI Agent (bi-agent.tsx)
+- Upload, FileText, Download, BarChart3
+- Trash2, Eye, Search, Database, TrendingUp
+- PieChart, Zap, LineChart, Activity, Target
+
+## GX Agent (gx-agent.tsx)
+- TrendingUp, Target, Users, Globe, Brain
+- Download, Edit, Plus, CheckCircle, Clock
+- AlertCircle, Zap, LineChart, Rocket
+- Award, Star, BarChart2
+
+## SWOT Analysis (swot-analysis.tsx)
+- Shield, AlertTriangle, Target, Zap
+- Plus, Edit, Trash2, Download, Save, TrendingUp
+
+## Competitive Analysis (competitive-analysis.tsx)
+- MapPin, Search, TrendingUp, Building2
+- Users, DollarSign, Star, Plus, Eye
+- Download, Globe
+
+## News Feed (news-feed.tsx)
+- Newspaper, Search, Bookmark, ExternalLink
+- Clock, TrendingUp, Filter, RefreshCw
+- Globe, Building2, Tag, Calendar
+
+## Settings (settings-page.tsx)
+- User, Lock, Bell, Palette, Database
+- Key, Shield, Download, Upload, Trash2
+- Crown, Clock, CheckCircle, Zap
+
+## Connections (connections-page.tsx)
+- LinkIcon, CheckCircle, AlertCircle
+- Settings, Plus, RefreshCw
+
+## Social Media Generator (social-media-generator.tsx)
+- Sparkles, Wand2, Image, Copy, Download
+- Share2, Check, History, Trash2
+
+## Sign In (sign-in-form.tsx)
+- Chrome, User, Settings, Shield, Zap
+
+================================================================================
+📝 NOTES FOR ICON REPLACEMENT
+================================================================================
+
+**When providing SVG versions, please include**:
+
+1. **Individual SVG files** for each icon
+2. **TypeScript React components** (preferred)
+3. **Props interface** for customization:
+   - size (number | string)
+   - color (string)
+   - strokeWidth (number)
+   - className (string)
+
+**Example TypeScript Component Format**:
+
+```typescript
+import React from 'react';
+
+interface IconProps {
+  size?: number | string;
+  color?: string;
+  strokeWidth?: number;
+  className?: string;
+}
+
+export const IconName: React.FC<IconProps> = ({
+  size = 24,
+  color = 'currentColor',
+  strokeWidth = 2,
+  className = ''
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth={strokeWidth}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    {/* SVG paths here */}
+  </svg>
+);
+```
+
+================================================================================
+🎨 ICON PRIORITY LIST (Most Frequently Used)
+================================================================================
+
+**HIGH PRIORITY** (Used 10+ times):
+1. Plus - Add actions
+2. Download - Export features
+3. Edit - Edit actions
+4. Trash2 - Delete actions
+5. Settings - Configuration
+6. CheckCircle - Success states
+7. Zap - Quick actions/AI
+8. TrendingUp - Growth metrics
+9. Search - Search functionality
+10. RefreshCw - Refresh/reload
+
+**MEDIUM PRIORITY** (Used 5-10 times):
+11. User - User profiles
+12. Upload - Upload actions
+13. Eye - View/preview
+14. Clock - Time indicators
+15. Brain - AI features
+16. Target - Goals/targets
+17. Shield - Security/strengths
+18. AlertCircle - Warnings
+19. Copy - Copy actions
+20. Info - Information
+
+**LOW PRIORITY** (Used 1-5 times):
+- All other icons listed above
+
+================================================================================
+📊 TOTAL ICON COUNT
+================================================================================
+
+**Currently Used**: ~80 unique icons
+**Additional Needed**: ~70 icons (future features)
+**Total Icons**: ~150 icons
+
+**Breakdown by Category**:
+- Navigation & Layout: 7 icons
+- AI Agent: 18 icons
+- BI Agent: 12 icons
+- GX Agent: 10 icons
+- Authentication: 8 icons
+- Dashboard: 9 icons
+- Analysis: 15 icons
+- Settings: 8 icons
+- Connections: 6 icons
+- Theme: 4 icons
+- Content: 5 icons
+- Communication: 8 icons
+- Actions: 8 icons
+- Status: 6 icons
+- Future: 22 icons
+
+================================================================================
+✅ READY FOR REPLACEMENT
+================================================================================
+
+All icons listed above are ready to be replaced with your custom SVG or
+TypeScript versions. Please maintain the same naming conventions for easy
+replacement.
+
+**Current Library**: Lucide React
+**Replacement Target**: Custom SVG/TypeScript components
+**Format Required**: Individual components or sprite sheet with types
+
+================================================================================

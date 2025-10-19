@@ -15,7 +15,13 @@ import {
   Building2,
   Newspaper,
   Sparkles,
-  Briefcase
+  Briefcase,
+  LayoutDashboard,
+  Brain,
+  Rocket,
+  Shield,
+  Trophy,
+  Rss
 } from 'lucide-react';
 import { useAppStore, useAuthStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
@@ -25,23 +31,23 @@ const sidebarSections = [
   {
     title: 'Overview',
     items: [
-      { id: 'dashboard', label: 'Dashboard', icon: Home }
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }
     ]
   },
   {
     title: 'Trigent AI Agents',
     items: [
       { id: 'bi-agent', label: 'BI Agent', icon: BarChart3 },
-      { id: 'ai-agent', label: 'AI Agent', icon: Bot },
-      { id: 'gx-agent', label: 'GX Agent', icon: TrendingUp }
+      { id: 'ai-agent', label: 'AI Agent', icon: Brain },
+      { id: 'gx-agent', label: 'GX Agent', icon: Rocket }
     ]
   },
   {
     title: 'Business Intelligence',
     items: [
-      { id: 'swot', label: 'SWOT Analysis', icon: Target },
-      { id: 'competitive', label: 'Competitive Analysis', icon: Building2 },
-      { id: 'news', label: 'News Feed', icon: Newspaper }
+      { id: 'swot', label: 'SWOT Analysis', icon: Shield },
+      { id: 'competitive', label: 'Competitive Analysis', icon: Trophy },
+      { id: 'news', label: 'News Feed', icon: Rss }
     ]
   },
   {
@@ -72,34 +78,47 @@ export function Sidebar() {
   return (
     <div
       className={cn(
-        'bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transition-all duration-300 flex flex-col h-full',
+        'bg-white dark:bg-[#060703] border-r border-gray-200 dark:border-gray-700/50 transition-all duration-300 flex flex-col h-full',
         sidebarCollapsed ? 'w-16' : 'w-64'
       )}
     >
       {/* Header */}
-      <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between flex-shrink-0">
-        {!sidebarCollapsed && (
-          <div className="flex items-center space-x-3">
-            <TrigentLogo size="sm" />
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white">TrigentAI</h2>
-          </div>
+      <div className="px-4 py-3 md:py-4 border-b border-gray-200 dark:border-gray-700/50 flex items-center flex-shrink-0 h-[60px] md:h-[68px] relative">
+        {!sidebarCollapsed ? (
+          <>
+            <div className="flex items-center space-x-3 flex-1">
+              <TrigentLogo size="sm" />
+              <div className="flex flex-col">
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white leading-tight">TrigentAI</h2>
+                <p className="text-[10px] text-gray-500 dark:text-gray-400">AI Dashboard</p>
+              </div>
+            </div>
+            <Button
+              isIconOnly
+              variant="ghost"
+              size="sm"
+              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 flex-shrink-0"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-center w-full">
+              <TrigentLogo size="sm" />
+            </div>
+            <Button
+              isIconOnly
+              variant="light"
+              size="sm"
+              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              className="absolute -right-3 top-1/2 -translate-y-1/2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-md hover:shadow-lg text-gray-700 dark:text-gray-300 hover:text-[#9CF35B] dark:hover:text-[#9CF35B] z-50 rounded-full w-6 h-6 min-w-6 p-0"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Button>
+          </>
         )}
-        {sidebarCollapsed && (
-          <TrigentLogo size="sm" />
-        )}
-        <Button
-          isIconOnly
-          variant="ghost"
-          size="sm"
-          onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-          className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-        >
-          {sidebarCollapsed ? (
-            <ChevronRight className="w-4 h-4" />
-          ) : (
-            <ChevronLeft className="w-4 h-4" />
-          )}
-        </Button>
       </div>
 
       {/* Navigation */}
@@ -132,8 +151,8 @@ export function Sidebar() {
                         sidebarCollapsed ? 'min-w-[44px]' : 'justify-start',
                         isActive
                           ? sidebarCollapsed 
-                            ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400'
-                            : 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-r-2 border-blue-600'
+                            ? 'bg-[#9CF35B]/10 text-[#9CF35B]'
+                            : 'bg-[#9CF35B]/10 text-[#9CF35B] border-r-2 border-[#9CF35B]'
                           : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
                       )}
                       variant="light"

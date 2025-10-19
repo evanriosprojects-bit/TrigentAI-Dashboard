@@ -8,6 +8,7 @@ import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
 import { agentThemes } from '@/lib/theme';
 import { geminiService } from '@/lib/gemini';
+import { googleAIService } from '@/lib/google-ai-service';
 
 interface SWOTItem {
   id: string;
@@ -112,41 +113,33 @@ export function SWOTAnalysis() {
     setIsGenerating(true);
     
     try {
-      const prompt = `
-Perform a comprehensive SWOT analysis for the following company/business:
-
-"${companyInfo}"
-
-${currentWorkspace?.ai_instructions ? `Additional context: ${currentWorkspace.ai_instructions}` : ''}
-
-Please respond with a JSON object in this exact format:
-{
-  "strengths": [
-    { "id": "s1", "text": "Strength item", "priority": "high|medium|low" }
-  ],
-  "weaknesses": [
-    { "id": "w1", "text": "Weakness item", "priority": "high|medium|low" }
-  ],
-  "opportunities": [
-    { "id": "o1", "text": "Opportunity item", "priority": "high|medium|low" }
-  ],
-  "threats": [
-    { "id": "t1", "text": "Threat item", "priority": "high|medium|low" }
-  ]
-}
-
-Provide 4-6 items for each category. Be specific, actionable, and relevant to the business.
-`;
-
-      const response = await geminiService.generateText(prompt);
-      const jsonMatch = response.match(/\{[\s\S]*\}/);
+      // Use Google AI Service for SWOT analysis
+      const result = await googleAIService.generateSWOT(companyInfo);
       
-      if (jsonMatch) {
-        const aiData = JSON.parse(jsonMatch[0]);
-        saveSWOTData(aiData);
-      } else {
-        throw new Error('Invalid response format');
-      }
+      const aiData: SWOTData = {
+        strengths: result.strengths.map((s: any) => ({
+          id: s.id,
+          text: s.text,
+          priority: s.score >= 8 ? 'high' : s.score >= 5 ? 'medium' : 'low'
+        })),
+        weaknesses: result.weaknesses.map((w: any) => ({
+          id: w.id,
+          text: w.text,
+          priority: w.severity
+        })),
+        opportunities: result.opportunities.map((o: any) => ({
+          id: o.id,
+          text: o.text,
+          priority: o.potential
+        })),
+        threats: result.threats.map((t: any) => ({
+          id: t.id,
+          text: t.text,
+          priority: t.risk
+        }))
+      };
+      
+      saveSWOTData(aiData);
     } catch (error) {
       console.error('AI SWOT generation error:', error);
       // Fallback to sample data

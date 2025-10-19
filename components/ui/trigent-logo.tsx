@@ -14,7 +14,7 @@ export function TrigentLogo({ size = 'md', className = '' }: TrigentLogoProps) {
   };
 
   return (
-    <div className={`${sizeClasses[size]} ${className} relative overflow-hidden rounded-2xl`}>
+    <div className={`${sizeClasses[size]} ${className} relative overflow-hidden rounded-lg flex items-center justify-center`}>
       <img 
         src="/Trigent AI Logo.svg" 
         alt="TrigentAI Logo"
@@ -29,10 +29,10 @@ export function TrigentLogo({ size = 'md', className = '' }: TrigentLogoProps) {
       />
       {/* Fallback gradient logo */}
       <div 
-        className="absolute inset-0 bg-gradient-to-br from-blue-600 via-purple-600 to-indigo-700 flex items-center justify-center text-white font-bold text-xl rounded-2xl"
+        className="absolute inset-0 bg-gradient-to-br from-[#9CF35B] to-[#7dc959] flex items-center justify-center text-black font-bold rounded-lg shadow-lg"
         style={{ display: 'none' }}
       >
-        T
+        <span className="text-xl sm:text-2xl">T</span>
       </div>
     </div>
   );

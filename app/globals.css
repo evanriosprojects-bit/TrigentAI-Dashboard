@@ -3,12 +3,21 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-primary: #060703;
+  --color-primary: #9CF35B;
+  --color-bi: #E93841;
+  --color-ai: #25C6F7;
+  --color-gx: #92DE6D;
+}
+
 @layer base {
   * {
     @apply border-gray-200 dark:border-gray-700;
   }
   body {
-    @apply bg-white dark:bg-gray-900 text-gray-900 dark:text-white;
+    @apply text-gray-100;
+    background-color: #060703;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 }
@@ -35,8 +44,8 @@
     @apply flex items-center px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200;
   }
   
-  .sidebar-item.active {
-    @apply bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-r-2 border-blue-600 dark:border-blue-400;
+    .nav-item-active {
+    @apply bg-[#9CF35B]/10 text-[#9CF35B] border-r-2 border-[#9CF35B];
   }
 }
 
@@ -73,4 +82,48 @@
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
+}
+
+/* Mobile optimizations */
+@layer utilities {
+  /* Better touch targets for mobile */
+  .touch-target {
+    @apply min-h-[44px] min-w-[44px];
+  }
+  
+  /* Prevent text selection on buttons */
+  .no-select {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  
+  /* Safe area padding for mobile devices */
+  .safe-area-inset {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  
+  /* Better mobile scrolling */
+  .mobile-scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Responsive text sizes */
+@media (max-width: 640px) {
+  html {
+    font-size: 14px;
+  }
+  
+  /* Ensure cards have proper spacing on mobile */
+  .card-mobile {
+    @apply px-3 py-3;
+  }
+  
+  /* Stack elements vertically on mobile */
+  .mobile-stack {
+    @apply flex-col space-y-2;
+  }
 }

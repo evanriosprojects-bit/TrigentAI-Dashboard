@@ -44,8 +44,8 @@ export function TopNavigation() {
   };
 
   return (
-    <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-3 sm:px-4 md:px-6 py-3 md:py-4">
-      <div className="flex items-center justify-between">
+    <header className="bg-white dark:bg-[#060703] border-b border-gray-200 dark:border-gray-700/50 px-3 sm:px-4 md:px-6 py-3 md:py-4 h-[60px] md:h-[68px] flex items-center">
+      <div className="flex items-center justify-between w-full">
         {/* Left side - mobile menu + workspace selector */}
         <div className="flex items-center space-x-2 sm:space-x-4">
           {/* Mobile menu toggle */}

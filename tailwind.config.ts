@@ -11,6 +11,13 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      colors: {
+        'brand-bg': '#060703',
+        'brand-primary': '#9CF35B',
+        'brand-bi': '#E93841',
+        'brand-ai': '#25C6F7',
+        'brand-gx': '#92DE6D',
+      },
       fontFamily: {
         sans: ["Inter", "sans-serif"],
       },

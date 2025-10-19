@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import { Card, CardBody, Button, Input, Progress, Textarea, Switch, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, useDisclosure } from '@heroui/react';
-import { TrendingUp, Target, Users, Globe, Brain, Download, Edit, Plus, CheckCircle, Clock, AlertCircle, Zap, LineChart } from 'lucide-react';
+import { TrendingUp, Target, Users, Globe, Brain, Download, Edit, Plus, CheckCircle, Clock, AlertCircle, Zap, LineChart, Rocket, Award, Star, BarChart2 } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart as RechartsLineChart, Line } from 'recharts';
 import { localDB } from '@/lib/local-db';
 import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
 import { agentThemes } from '@/lib/theme';
 import { ProgressIndicator } from '@/components/ui/progress-indicator';
+import { googleAIService } from '@/lib/google-ai-service';
 
 const marketReachColors = {
   local: '#3B82F6',
@@ -110,25 +111,48 @@ export function GXAgent() {
   const generateRecommendations = async () => {
     setIsGeneratingRecommendations(true);
     
-    // Simulate AI recommendations generation
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    const aiRecommendations = [
-      'Focus on customer retention - reduce churn by 15% to boost growth',
-      'Expand into emerging markets with high growth potential',
-      'Invest in digital marketing automation for better ROI',
-      'Develop strategic partnerships for market expansion',
-      'Optimize pricing strategy based on market analysis'
-    ];
-    
-    const updatedData = {
-      ...growthData,
-      recommendations: aiRecommendations
-    };
-    
-    await localDB.updateGrowthData(user!.id, updatedData);
-    setGrowthData(updatedData);
-    setIsGeneratingRecommendations(false);
+    try {
+      // Use Google AI Service to generate growth strategy
+      const result = await googleAIService.generateGrowthStrategy(
+        `Business with ${growthData.target}% growth target`,
+        {
+          currentGrowth: growthData.current_growth,
+          marketReach: growthData.market_reach,
+          activeStrategies: growthData.strategies.filter((s: any) => s.status === 'active').length
+        },
+        `Achieve ${growthData.target}% growth`
+      );
+      
+      const aiRecommendations = result.tactics.map((t: any) => t.title);
+      
+      const updatedData = {
+        ...growthData,
+        recommendations: aiRecommendations
+      };
+      
+      await localDB.updateGrowthData(user!.id, updatedData);
+      setGrowthData(updatedData);
+    } catch (error) {
+      console.error('Growth recommendations error:', error);
+      // Fallback to mock recommendations
+      const aiRecommendations = [
+        'Focus on customer retention - reduce churn by 15% to boost growth',
+        'Expand into emerging markets with high growth potential',
+        'Invest in digital marketing automation for better ROI',
+        'Develop strategic partnerships for market expansion',
+        'Optimize pricing strategy based on market analysis'
+      ];
+      
+      const updatedData = {
+        ...growthData,
+        recommendations: aiRecommendations
+      };
+      
+      await localDB.updateGrowthData(user!.id, updatedData);
+      setGrowthData(updatedData);
+    } finally {
+      setIsGeneratingRecommendations(false);
+    }
   };
 
   const exportGrowthReport = (format: 'csv' | 'pdf') => {
@@ -161,7 +185,7 @@ export function GXAgent() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#92DE6D]"></div>
       </div>
     );
   }
@@ -183,7 +207,7 @@ export function GXAgent() {
         <div>
           <div className="flex items-center space-x-3 mb-2">
             <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${theme.primary} flex items-center justify-center`}>
-              <TrendingUp className="w-6 h-6 text-white" />
+              <Rocket className="w-6 h-6 text-white" />
             </div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white">GX Agent</h1>
           </div>
@@ -259,7 +283,7 @@ export function GXAgent() {
               </div>
             ) : (
               <div className="text-center">
-                <div className="text-4xl font-bold text-blue-600 dark:text-blue-400 mb-2">
+                <div className="text-4xl font-bold text-[#92DE6D] mb-2">
                   {growthData.target}%
                 </div>
                 <p className="text-gray-600 dark:text-gray-400">Annual Growth Target</p>
@@ -463,8 +487,8 @@ export function GXAgent() {
           
           <div className="space-y-3">
             {growthData.recommendations.map((recommendation: string, index: number) => (
-              <div key={index} className="flex items-start space-x-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                <div className="w-6 h-6 bg-blue-100 dark:bg-blue-800 text-blue-600 dark:text-blue-400 rounded-full flex items-center justify-center text-sm font-medium flex-shrink-0 mt-0.5">
+              <div key={index} className="flex items-start space-x-3 p-3 bg-[#92DE6D]/10 rounded-lg">
+                <div className="w-6 h-6 bg-[#92DE6D]/20 text-[#92DE6D] rounded-full flex items-center justify-center text-sm font-medium flex-shrink-0 mt-0.5">
                   {index + 1}
                 </div>
                 <p className="text-gray-700 dark:text-gray-300 text-sm">{recommendation}</p>

@@ -10,6 +10,11 @@ export const metadata: Metadata = {
   description: 'Transform your business with AI-powered insights, automation, and growth strategies.',
   keywords: ['AI', 'Business Intelligence', 'Automation', 'Growth Analytics', 'Dashboard'],
   authors: [{ name: 'TrigentAI Team' }],
+  icons: {
+    icon: [
+      { url: '/Trigent AI Logo.svg', type: 'image/svg+xml' },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
@@ -24,6 +29,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="icon" href="/Trigent AI Logo.svg" type="image/svg+xml" />
+      </head>
       <body className={inter.className} suppressHydrationWarning>
         <Providers>
           {children}

@@ -1,15 +1,17 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardBody, Button, Switch, Badge, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, useDisclosure, Input } from '@heroui/react';
-import { Link as LinkIcon, CheckCircle, AlertCircle, Settings, Plus, RefreshCw } from 'lucide-react';
+import { Card, CardBody, CardHeader, Button, Switch, Badge, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, useDisclosure, Input, Tabs, Tab, Chip } from '@heroui/react';
+import { Link as LinkIcon, CheckCircle, AlertCircle, Settings, Plus, RefreshCw, Mail, Globe, ShoppingCart, Zap, Database, MessageCircle, Calendar, BarChart3, Users, Cloud } from 'lucide-react';
 
 const availableConnections = [
+  // Email & Communication
   {
     id: 'gmail',
     name: 'Gmail',
     description: 'Connect Gmail for email automation and analytics',
-    icon: '📧',
+    icon: Mail,
+    color: '#EA4335',
     category: 'Email',
     status: 'disconnected',
     setupInstructions: [
@@ -24,10 +26,31 @@ const availableConnections = [
     ]
   },
   {
+    id: 'outlook',
+    name: 'Outlook',
+    description: 'Microsoft Outlook email integration',
+    icon: Mail,
+    color: '#0078D4',
+    category: 'Email',
+    status: 'disconnected',
+    setupInstructions: [
+      'Register app in Azure AD',
+      'Configure API permissions',
+      'Get application credentials',
+      'Set up redirect URIs'
+    ],
+    requiredFields: [
+      { key: 'client_id', label: 'Application ID', type: 'text' },
+      { key: 'client_secret', label: 'Client Secret', type: 'password' }
+    ]
+  },
+  // Productivity
+  {
     id: 'notion',
     name: 'Notion',
     description: 'Sync with Notion for documentation and project management',
-    icon: '📝',
+    icon: Database,
+    color: '#000000',
     category: 'Productivity',
     status: 'disconnected',
     setupInstructions: [
@@ -44,8 +67,9 @@ const availableConnections = [
     id: 'trello',
     name: 'Trello',
     description: 'Integrate with Trello for task and project management',
-    icon: '📋',
-    category: 'Project Management',
+    icon: BarChart3,
+    color: '#0079BF',
+    category: 'Productivity',
     status: 'disconnected',
     setupInstructions: [
       'Visit Trello Developer Portal',
@@ -62,7 +86,8 @@ const availableConnections = [
     id: 'slack',
     name: 'Slack',
     description: 'Send notifications and updates to Slack channels',
-    icon: '💬',
+    icon: MessageCircle,
+    color: '#4A154B',
     category: 'Communication',
     status: 'disconnected',
     setupInstructions: [
@@ -76,10 +101,30 @@ const availableConnections = [
     ]
   },
   {
+    id: 'teams',
+    name: 'Microsoft Teams',
+    description: 'Collaborate and send notifications via Teams',
+    icon: Users,
+    color: '#6264A7',
+    category: 'Communication',
+    status: 'disconnected',
+    setupInstructions: [
+      'Register app in Azure AD',
+      'Configure Teams permissions',
+      'Create webhook connector',
+      'Get webhook URL'
+    ],
+    requiredFields: [
+      { key: 'webhook_url', label: 'Webhook URL', type: 'text' }
+    ]
+  },
+  // CRM & Sales
+  {
     id: 'salesforce',
     name: 'Salesforce',
     description: 'Connect to Salesforce CRM for customer data sync',
-    icon: '🏢',
+    icon: Database,
+    color: '#00A1E0',
     category: 'CRM',
     status: 'disconnected',
     setupInstructions: [
@@ -96,10 +141,30 @@ const availableConnections = [
     ]
   },
   {
+    id: 'hubspot',
+    name: 'HubSpot',
+    description: 'Connect HubSpot for marketing automation and CRM',
+    icon: BarChart3,
+    color: '#FF7A59',
+    category: 'CRM',
+    status: 'disconnected',
+    setupInstructions: [
+      'Go to HubSpot Developer Portal',
+      'Create a private app',
+      'Configure scopes and permissions',
+      'Generate access token'
+    ],
+    requiredFields: [
+      { key: 'access_token', label: 'Private App Access Token', type: 'password' }
+    ]
+  },
+  // E-commerce
+  {
     id: 'shopify',
     name: 'Shopify',
     description: 'Integrate with Shopify for e-commerce analytics',
-    icon: '🛒',
+    icon: ShoppingCart,
+    color: '#96BF48',
     category: 'E-commerce',
     status: 'disconnected',
     setupInstructions: [
@@ -114,27 +179,32 @@ const availableConnections = [
     ]
   },
   {
-    id: 'hubspot',
-    name: 'HubSpot',
-    description: 'Connect HubSpot for marketing automation and CRM',
-    icon: '🎯',
-    category: 'Marketing',
+    id: 'woocommerce',
+    name: 'WooCommerce',
+    description: 'WordPress e-commerce platform integration',
+    icon: ShoppingCart,
+    color: '#96588A',
+    category: 'E-commerce',
     status: 'disconnected',
     setupInstructions: [
-      'Go to HubSpot Developer Portal',
-      'Create a private app',
-      'Configure scopes and permissions',
-      'Generate access token'
+      'Go to WooCommerce Settings',
+      'Navigate to Advanced > REST API',
+      'Add new API key',
+      'Copy consumer key and secret'
     ],
     requiredFields: [
-      { key: 'access_token', label: 'Private App Access Token', type: 'password' }
+      { key: 'site_url', label: 'Site URL', type: 'text' },
+      { key: 'consumer_key', label: 'Consumer Key', type: 'text' },
+      { key: 'consumer_secret', label: 'Consumer Secret', type: 'password' }
     ]
   },
+  // Payments
   {
     id: 'stripe',
     name: 'Stripe',
     description: 'Connect Stripe for payment and revenue analytics',
-    icon: '💳',
+    icon: BarChart3,
+    color: '#635BFF',
     category: 'Payments',
     status: 'disconnected',
     setupInstructions: [
@@ -148,11 +218,13 @@ const availableConnections = [
       { key: 'secret_key', label: 'Secret Key', type: 'password' }
     ]
   },
+  // Automation
   {
     id: 'zapier',
     name: 'Zapier',
     description: 'Connect with Zapier for advanced automation workflows',
-    icon: '⚡',
+    icon: Zap,
+    color: '#FF4A00',
     category: 'Automation',
     status: 'disconnected',
     setupInstructions: [
@@ -165,11 +237,51 @@ const availableConnections = [
       { key: 'webhook_url', label: 'Webhook URL', type: 'text' }
     ]
   },
+  // Cloud Storage
+  {
+    id: 'googledrive',
+    name: 'Google Drive',
+    description: 'Store and sync files with Google Drive',
+    icon: Cloud,
+    color: '#4285F4',
+    category: 'Storage',
+    status: 'disconnected',
+    setupInstructions: [
+      'Enable Google Drive API',
+      'Create OAuth 2.0 credentials',
+      'Configure consent screen',
+      'Get client credentials'
+    ],
+    requiredFields: [
+      { key: 'client_id', label: 'Client ID', type: 'text' },
+      { key: 'client_secret', label: 'Client Secret', type: 'password' }
+    ]
+  },
+  {
+    id: 'dropbox',
+    name: 'Dropbox',
+    description: 'File storage and sharing with Dropbox',
+    icon: Cloud,
+    color: '#0061FF',
+    category: 'Storage',
+    status: 'disconnected',
+    setupInstructions: [
+      'Create Dropbox app',
+      'Choose app permissions',
+      'Generate access token',
+      'Configure OAuth settings'
+    ],
+    requiredFields: [
+      { key: 'access_token', label: 'Access Token', type: 'password' }
+    ]
+  },
+  // Database
   {
     id: 'airtable',
     name: 'Airtable',
     description: 'Sync data with Airtable for flexible database management',
-    icon: '🗃️',
+    icon: Database,
+    color: '#18BFFF',
     category: 'Database',
     status: 'disconnected',
     setupInstructions: [
@@ -181,6 +293,64 @@ const availableConnections = [
     requiredFields: [
       { key: 'api_key', label: 'API Key', type: 'password' },
       { key: 'base_id', label: 'Base ID', type: 'text' }
+    ]
+  },
+  // Social Media
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    description: 'Post and analyze Instagram content',
+    icon: Globe,
+    color: '#E4405F',
+    category: 'Social Media',
+    status: 'disconnected',
+    setupInstructions: [
+      'Create Facebook Developer app',
+      'Add Instagram Basic Display',
+      'Generate access token',
+      'Connect Instagram account'
+    ],
+    requiredFields: [
+      { key: 'access_token', label: 'Access Token', type: 'password' }
+    ]
+  },
+  {
+    id: 'linkedin',
+    name: 'LinkedIn',
+    description: 'Professional networking and content sharing',
+    icon: Users,
+    color: '#0077B5',
+    category: 'Social Media',
+    status: 'disconnected',
+    setupInstructions: [
+      'Create LinkedIn App',
+      'Request API access',
+      'Configure OAuth 2.0',
+      'Get access credentials'
+    ],
+    requiredFields: [
+      { key: 'client_id', label: 'Client ID', type: 'text' },
+      { key: 'client_secret', label: 'Client Secret', type: 'password' }
+    ]
+  },
+  // Calendar
+  {
+    id: 'googlecalendar',
+    name: 'Google Calendar',
+    description: 'Sync events and manage schedules',
+    icon: Calendar,
+    color: '#4285F4',
+    category: 'Calendar',
+    status: 'disconnected',
+    setupInstructions: [
+      'Enable Google Calendar API',
+      'Create OAuth credentials',
+      'Configure scopes',
+      'Get client credentials'
+    ],
+    requiredFields: [
+      { key: 'client_id', label: 'Client ID', type: 'text' },
+      { key: 'client_secret', label: 'Client Secret', type: 'password' }
     ]
   }
 ];
@@ -315,49 +485,59 @@ export function ConnectionsPage() {
               .filter(conn => conn.category === category)
               .map((connection) => {
                 const StatusIcon = getStatusIcon(connection.status);
+                const PlatformIcon = connection.icon;
                 return (
-                  <Card key={connection.id} className="p-6 hover:shadow-lg transition-shadow">
-                    <CardBody className="p-0">
-                      <div className="flex items-start justify-between mb-4">
-                        <div className="flex items-center space-x-3">
-                          <div className="text-2xl">{connection.icon}</div>
-                          <div>
-                            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                              {connection.name}
-                            </h3>
-                            <div className="flex items-center space-x-1">
-                              <StatusIcon className="w-3 h-3" />
-                              <Badge
-                                color={getStatusColor(connection.status)}
-                                variant="flat"
-                                size="sm"
-                              >
-                                {connection.status.charAt(0).toUpperCase() + connection.status.slice(1)}
-                              </Badge>
-                            </div>
-                          </div>
+                  <Card 
+                    key={connection.id} 
+                    className="group hover:shadow-xl transition-all duration-300 border border-gray-200 dark:border-gray-700"
+                  >
+                    <CardHeader className="flex gap-3 pb-3">
+                      <div 
+                        className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg transition-transform group-hover:scale-110"
+                        style={{ backgroundColor: `${connection.color}15` }}
+                      >
+                        <PlatformIcon 
+                          className="w-6 h-6" 
+                          style={{ color: connection.color }}
+                        />
+                      </div>
+                      <div className="flex flex-col flex-1">
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                          {connection.name}
+                        </h3>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            color={getStatusColor(connection.status)}
+                            startContent={<StatusIcon className="w-3 h-3" />}
+                          >
+                            {connection.status.charAt(0).toUpperCase() + connection.status.slice(1)}
+                          </Chip>
                         </div>
                       </div>
-                      
-                      <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">
+                    </CardHeader>
+                    <CardBody className="pt-0">
+                      <p className="text-gray-600 dark:text-gray-400 text-sm mb-4 line-clamp-2">
                         {connection.description}
                       </p>
                       
-                      <div className="flex space-x-2">
+                      <div className="flex gap-2 mt-auto">
                         {connection.status === 'connected' ? (
                           <>
                             <Button
                               size="sm"
-                              variant="light"
+                              variant="flat"
                               startContent={<Settings className="w-4 h-4" />}
                               onClick={() => handleConnect(connection)}
+                              className="flex-1"
                             >
-                              Configure
+                              Settings
                             </Button>
                             <Button
                               size="sm"
                               color="danger"
-                              variant="light"
+                              variant="flat"
                               onClick={() => handleDisconnect(connection.id)}
                             >
                               Disconnect
@@ -366,10 +546,10 @@ export function ConnectionsPage() {
                         ) : (
                           <Button
                             size="sm"
-                            color="primary"
+                            style={{ backgroundColor: connection.color, color: 'white' }}
                             startContent={<Plus className="w-4 h-4" />}
                             onClick={() => handleConnect(connection)}
-                            className="w-full"
+                            className="w-full hover:opacity-90"
                           >
                             Connect
                           </Button>
@@ -384,21 +564,33 @@ export function ConnectionsPage() {
       ))}
 
       {/* Connection Setup Modal */}
-      <Modal isOpen={isOpen} onOpenChange={onOpenChange} size="2xl">
+      <Modal isOpen={isOpen} onOpenChange={onOpenChange} size="2xl" scrollBehavior="inside">
         <ModalContent>
-          {(onClose) => (
-            <>
-              <ModalHeader className="flex flex-col gap-1">
-                <div className="flex items-center space-x-3">
-                  <span className="text-2xl">{selectedConnection?.icon}</span>
-                  <div>
-                    <h3>Connect {selectedConnection?.name}</h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 font-normal">
-                      {selectedConnection?.description}
-                    </p>
+          {(onClose) => {
+            const ModalIcon = selectedConnection?.icon;
+            return (
+              <>
+                <ModalHeader className="flex flex-col gap-1">
+                  <div className="flex items-center space-x-3">
+                    <div 
+                      className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg"
+                      style={{ backgroundColor: `${selectedConnection?.color}15` }}
+                    >
+                      {ModalIcon && (
+                        <ModalIcon 
+                          className="w-6 h-6" 
+                          style={{ color: selectedConnection?.color }}
+                        />
+                      )}
+                    </div>
+                    <div>
+                      <h3>Connect {selectedConnection?.name}</h3>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 font-normal">
+                        {selectedConnection?.description}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              </ModalHeader>
+                </ModalHeader>
               <ModalBody>
                 <div className="space-y-6">
                   {/* Setup Instructions */}
@@ -460,7 +652,8 @@ export function ConnectionsPage() {
                 </Button>
               </ModalFooter>
             </>
-          )}
+            );
+          }}
         </ModalContent>
       </Modal>
     </div>

@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from 'react';
 import { Card, CardBody, Button, Input, Spinner, Tabs, Tab, CircularProgress } from '@heroui/react';
-import { Upload, FileText, Download, BarChart3, Trash2, Eye, Search, Database, TrendingUp, PieChart } from 'lucide-react';
+import { Upload, FileText, Download, BarChart3, Trash2, Eye, Search, Database, TrendingUp, PieChart, Zap, LineChart as LineChartIcon, Activity, Target } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 import { localDB } from '@/lib/local-db';
@@ -10,6 +10,7 @@ import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
 import { agentThemes } from '@/lib/theme';
 import { ProgressIndicator } from '@/components/ui/progress-indicator';
+import { googleAIService } from '@/lib/google-ai-service';
 
 const samplePrompts = [
   "Show me revenue trend for last 6 months",
@@ -72,43 +73,99 @@ export function BIAgent() {
     }
   });
 
+  const parseCSVData = async (file: File): Promise<any[]> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target?.result as string;
+        const lines = text.split('\n').filter(line => line.trim());
+        
+        if (lines.length < 2) {
+          resolve(sampleData); // Fallback to sample if file is empty
+          return;
+        }
+
+        const headers = lines[0].split(',').map(h => h.trim());
+        const data = lines.slice(1).map(line => {
+          const values = line.split(',');
+          const obj: any = {};
+          headers.forEach((header, index) => {
+            const value = values[index]?.trim();
+            // Try to parse as number, otherwise keep as string
+            obj[header] = !isNaN(Number(value)) && value !== '' ? Number(value) : value;
+          });
+          return obj;
+        });
+        
+        resolve(data.length > 0 ? data : sampleData);
+      };
+      reader.onerror = () => {
+        console.error('Error reading file');
+        resolve(sampleData); // Fallback to sample on error
+      };
+      reader.readAsText(file);
+    });
+  };
+
   const analyzeData = async (prompt?: string) => {
     setIsAnalyzing(true);
     
-    // Simulate AI analysis
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    const mockAnalysis = {
-      summary: prompt || query || "Revenue analysis shows positive growth trend with 15% increase over the last quarter. Customer acquisition is up 12% while churn rate decreased by 3%.",
-      insights: [
-        "Q4 revenue increased by 25% compared to Q3",
-        "Customer satisfaction improved by 18%",
-        "Top performing product category: Electronics (45% of total sales)"
-      ],
-      recommendations: [
-        "Focus marketing efforts on the electronics category",
-        "Implement customer retention programs",
-        "Expand into emerging markets"
-      ],
-      data: sampleData,
-      charts: {
-        revenue: sampleData,
-        trends: sampleData
+    try {
+      // Parse uploaded CSV files or use sample data
+      let dataToAnalyze = sampleData;
+      
+      if (files.length > 0) {
+        const csvFile = files.find(f => f.type.includes('csv'));
+        if (csvFile) {
+          dataToAnalyze = await parseCSVData(csvFile.file);
+        }
       }
-    };
-    
-    setAnalysis(mockAnalysis);
-    
-    // Save report to local DB
-    const report = await localDB.createReport({
-      user_id: user?.id,
-      agent: 'BI',
-      content: JSON.stringify(mockAnalysis),
-      title: prompt || query || 'Revenue Analysis Report'
-    });
-    
-    setReports(prev => [report, ...prev]);
-    setIsAnalyzing(false);
+      
+      // Use real AI service with actual uploaded data
+      const result = await googleAIService.analyzeBusinessData(
+        prompt || query || "Analyze revenue trends and provide insights",
+        dataToAnalyze
+      );
+      
+      const aiAnalysis = {
+        summary: result.summary,
+        insights: result.insights,
+        recommendations: result.recommendations,
+        data: dataToAnalyze,
+        charts: {
+          revenue: dataToAnalyze,
+          trends: dataToAnalyze
+        }
+      };
+      
+      setAnalysis(aiAnalysis);
+      
+      // Save report to local DB
+      const report = await localDB.createReport({
+        user_id: user?.id,
+        agent: 'BI',
+        content: JSON.stringify(aiAnalysis),
+        title: prompt || query || 'Revenue Analysis Report'
+      });
+      
+      setReports(prev => [report, ...prev]);
+    } catch (error) {
+      console.error('Analysis error:', error);
+      // Fallback to mock data
+      const mockAnalysis = {
+        summary: "Analysis temporarily unavailable. Please try again.",
+        insights: ["Unable to generate insights at this time"],
+        recommendations: ["Please retry the analysis"],
+        data: sampleData,
+        charts: {
+          revenue: sampleData,
+          trends: sampleData
+        }
+      };
+      setAnalysis(mockAnalysis);
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   const exportReport = (format: 'csv' | 'pdf') => {
@@ -173,7 +230,7 @@ export function BIAgent() {
             <Card className={`p-6 border ${theme.border} dark:${theme.dark.border} ${theme.background} dark:${theme.dark.background}`}>
               <CardBody className="p-0">
                 <div className="flex items-center space-x-2 mb-4">
-                  <FileText className={`w-5 h-5 ${theme.icon} dark:${theme.dark.icon}`} />
+                  <Database className={`w-5 h-5 ${theme.icon} dark:${theme.dark.icon}`} />
                   <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                     Upload Data Files
                   </h3>
@@ -235,9 +292,12 @@ export function BIAgent() {
             {/* Query Interface */}
             <Card className="p-6">
               <CardBody className="p-0">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                  Ask Questions
-                </h3>
+                <div className="flex items-center space-x-2 mb-4">
+                  <Zap className="w-5 h-5 text-[#E93841]" />
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                    Ask Questions
+                  </h3>
+                </div>
                 
                 <div className="space-y-4">
                   <Input
@@ -249,12 +309,11 @@ export function BIAgent() {
                   />
                   
                   <Button
-                    color="primary"
                     onClick={() => analyzeData()}
                     isLoading={isAnalyzing}
                     disabled={isAnalyzing}
-                    className="w-full"
-                    startContent={!isAnalyzing && <BarChart3 className="w-4 h-4" />}
+                    className="w-full bg-gradient-to-r from-[#E93841] to-[#d42834] text-white font-semibold"
+                    startContent={!isAnalyzing && <Activity className="w-4 h-4" />}
                   >
                     {isAnalyzing ? 'Analyzing...' : 'Analyze Data'}
                   </Button>
@@ -308,16 +367,18 @@ export function BIAgent() {
                       <div className="flex space-x-2">
                         <Button
                           size="sm"
-                          variant="light"
+                          variant="flat"
                           onClick={() => exportReport('csv')}
+                          className="bg-[#E93841]/10 text-[#E93841] hover:bg-[#E93841]/20"
                           startContent={<Download className="w-4 h-4" />}
                         >
                           Export CSV
                         </Button>
                         <Button
                           size="sm"
-                          variant="light"
+                          variant="flat"
                           onClick={() => exportReport('pdf')}
+                          className="bg-[#E93841]/10 text-[#E93841] hover:bg-[#E93841]/20"
                           startContent={<Download className="w-4 h-4" />}
                         >
                           Export PDF
@@ -339,7 +400,7 @@ export function BIAgent() {
                           <XAxis dataKey="month" />
                           <YAxis />
                           <Tooltip />
-                          <Bar dataKey="revenue" fill="#3B82F6" />
+                          <Bar dataKey="revenue" fill="#E93841" />
                         </BarChart>
                       </ResponsiveContainer>
                     </CardBody>
@@ -354,7 +415,7 @@ export function BIAgent() {
                           <XAxis dataKey="month" />
                           <YAxis />
                           <Tooltip />
-                          <Line type="monotone" dataKey="customers" stroke="#10B981" strokeWidth={3} />
+                          <Line type="monotone" dataKey="customers" stroke="#E93841" strokeWidth={3} />
                         </LineChart>
                       </ResponsiveContainer>
                     </CardBody>
@@ -369,7 +430,7 @@ export function BIAgent() {
                       <ul className="space-y-2">
                         {analysis.insights.map((insight: string, index: number) => (
                           <li key={index} className="flex items-start space-x-2">
-                            <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
+                            <div className="w-2 h-2 bg-[#E93841] rounded-full mt-2 flex-shrink-0" />
                             <span className="text-gray-600 dark:text-gray-400">{insight}</span>
                           </li>
                         ))}

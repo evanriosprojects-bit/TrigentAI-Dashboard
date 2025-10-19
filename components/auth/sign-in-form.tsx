@@ -185,35 +185,37 @@ export function SignInForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#060703] p-4">
       <div className="w-full max-w-md">
         {/* Logo and Branding */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
             <TrigentLogo size="xl" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-[#9CF35B] to-[#7dc959] bg-clip-text text-transparent mb-2">
             TrigentAI
           </h1>
-          <p className="text-gray-600 dark:text-gray-400">
+          <p className="text-gray-600 dark:text-gray-300">
             AI-Powered Business Intelligence Platform
           </p>
         </div>
 
-        <Card className="p-6 shadow-2xl border-0 bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl">
+        <Card className="p-6 shadow-2xl border border-gray-200 dark:border-gray-700/50 bg-white dark:bg-[#0a0b08] backdrop-blur-xl">
           <CardBody className="p-0">
             {/* Mode Toggle */}
-            <div className="flex items-center justify-between mb-6 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
+            <div className="flex items-center justify-between mb-6 p-4 bg-gray-50 dark:bg-[#060703]/50 rounded-lg border border-gray-200 dark:border-gray-700/30">
               <div className="flex items-center space-x-2">
-                <Settings className="w-4 h-4" />
-                <span className="text-sm font-medium">Mode</span>
+                <Settings className="w-4 h-4 text-gray-600 dark:text-gray-400" />
+                <span className="text-sm font-medium text-gray-900 dark:text-white">Mode</span>
               </div>
               <div className="flex items-center space-x-2">
                 <span className="text-sm text-gray-600 dark:text-gray-400">Local</span>
                 <Switch
                   isSelected={mode === 'cloud'}
                   onValueChange={(checked) => setMode(checked ? 'cloud' : 'local')}
-                  color="primary"
+                  classNames={{
+                    wrapper: "group-data-[selected=true]:bg-[#9CF35B]"
+                  }}
                   size="sm"
                 />
                 <span className="text-sm text-gray-600 dark:text-gray-400">Cloud</span>
@@ -224,7 +226,7 @@ export function SignInForm() {
               {mode === 'local' ? (
                 <>
                   <Button
-                    className="w-full h-12 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-medium"
+                    className="w-full h-12 bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-black font-semibold hover:shadow-lg hover:shadow-[#9CF35B]/20 transition-all"
                     onClick={handleGuestLogin}
                     isLoading={isLoading}
                     startContent={<User className="w-5 h-5" />}
@@ -232,17 +234,17 @@ export function SignInForm() {
                     Continue as Guest
                   </Button>
                   
-                  <Divider className="my-4" />
+                  <Divider className="my-4 bg-gray-300 dark:bg-gray-700" />
                   
                   <div className="flex items-center justify-center space-x-2 text-xs text-gray-500 dark:text-gray-400">
-                    <Shield className="w-4 h-4" />
+                    <Shield className="w-4 h-4 text-[#9CF35B]" />
                     <span>Local mode - Data stored securely on your device</span>
                   </div>
                 </>
               ) : (
                 <>
                   <Button
-                    className="w-full h-12 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-50 dark:hover:bg-gray-600"
+                    className="w-full h-12 bg-white dark:bg-[#0a0b08] border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 font-medium hover:bg-gray-50 dark:hover:bg-[#060703] transition-colors"
                     onClick={handleGoogleSignIn}
                     isLoading={isLoading}
                     startContent={<Chrome className="w-5 h-5" />}
@@ -251,7 +253,7 @@ export function SignInForm() {
                   </Button>
 
                   <Button
-                    className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white font-medium"
+                    className="w-full h-12 bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-black font-semibold hover:shadow-lg hover:shadow-[#9CF35B]/20 transition-all"
                     onClick={handleMicrosoftSignIn}
                     isLoading={isLoading}
                     startContent={
@@ -263,11 +265,11 @@ export function SignInForm() {
                     Continue with Microsoft
                   </Button>
                   
-                  <Divider className="my-4" />
+                  <Divider className="my-4 bg-gray-300 dark:bg-gray-700" />
                   
-                  <div className="flex items-center justify-center space-x-2 text-xs text-gray-500 dark:text-gray-400">
-                    <Zap className="w-4 h-4" />
-                    <span>Cloud mode - Data synced with Supabase</span>
+                                    <div className="flex items-center justify-center space-x-2 text-xs text-gray-500 dark:text-gray-400">
+                    <Zap className="w-4 h-4 text-[#9CF35B]" />
+                    <span>Cloud mode - Sync across devices with enterprise security</span>
                   </div>
                 </>
               )}
