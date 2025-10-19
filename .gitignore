@@ -37,6 +37,16 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Test files
+test-ai-*.ts
+test-ai-*.js
+*.backup
+
+# Documentation files (keep in repo but exclude from build)
+AI_INTEGRATION_SUMMARY.md
+TODO.md
+VERIFICATION_CHECKLIST.md
+
 # IDE
 .vscode/
 .idea/
