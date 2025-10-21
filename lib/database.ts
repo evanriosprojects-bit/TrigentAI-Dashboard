@@ -18,8 +18,19 @@ import {
   DocumentData,
   QueryConstraint
 } from 'firebase/firestore';
-import { auth, db, storage } from './firebase';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+
+// Import Firebase instances - these will be undefined on server-side
+let db: any;
+let storage: any;
+
+// Dynamically import Firebase on client-side only
+if (typeof window !== 'undefined') {
+  import('./firebase').then((firebase) => {
+    db = firebase.db;
+    storage = firebase.storage;
+  });
+}
 
 // Type Definitions
 export interface User {

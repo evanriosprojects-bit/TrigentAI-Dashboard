@@ -12,7 +12,6 @@ import {
   OAuthProvider,
   signInAnonymously 
 } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
 import DatabaseService from '@/lib/database';
 
 export function SignInForm() {
@@ -34,6 +33,12 @@ export function SignInForm() {
         await localDB.createUser(guestUser);
         setUser(guestUser);
       } else {
+        // Dynamically import Firebase auth
+        const { auth } = await import('@/lib/firebase');
+        if (!auth) {
+          throw new Error('Firebase auth not available');
+        }
+
         // Firebase Google Auth
         const provider = new GoogleAuthProvider();
         provider.addScope('email');
@@ -93,6 +98,12 @@ export function SignInForm() {
         await localDB.createUser(microsoftUser);
         setUser(microsoftUser);
       } else {
+        // Dynamically import Firebase auth
+        const { auth } = await import('@/lib/firebase');
+        if (!auth) {
+          throw new Error('Firebase auth not available');
+        }
+
         // Firebase Microsoft Auth
         const provider = new OAuthProvider('microsoft.com');
         provider.addScope('email');
@@ -151,6 +162,12 @@ export function SignInForm() {
         await localDB.createUser(guestUser);
         setUser(guestUser);
       } else {
+        // Dynamically import Firebase auth
+        const { auth } = await import('@/lib/firebase');
+        if (!auth) {
+          throw new Error('Firebase auth not available');
+        }
+
         // Firebase Anonymous Auth
         const result = await signInAnonymously(auth);
         const firebaseUser = result.user;
