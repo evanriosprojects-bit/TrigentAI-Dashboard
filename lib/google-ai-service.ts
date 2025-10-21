@@ -2,15 +2,22 @@ import { GoogleGenAI } from '@google/genai';
 import mime from 'mime';
 
 // Initialize Google GenAI with API key
+const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+
+if (!apiKey) {
+  console.error('❌ ERROR: NEXT_PUBLIC_GEMINI_API_KEY not configured');
+  console.error('Please add NEXT_PUBLIC_GEMINI_API_KEY to your .env.local file');
+}
+
 const ai = new GoogleGenAI({
-  apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY || 'AIzaSyBGQz6G6DYIZptWtJiK5JnqwoGxonBrGKo',
+  apiKey: apiKey || '',
 });
 
 // Model configurations
 const TEXT_MODEL = 'gemini-2.5-flash-lite';
 const IMAGE_MODEL = 'gemini-2.5-flash-image';
 
-console.log('🔑 Initializing Google GenAI with API key:', process.env.NEXT_PUBLIC_GEMINI_API_KEY?.slice(0, 10) + '...');
+console.log('🔑 Initializing Google GenAI with API key:', apiKey ? apiKey.slice(0, 10) + '...' : 'NOT CONFIGURED');
 
 export interface AIAnalysisResult {
   summary: string;

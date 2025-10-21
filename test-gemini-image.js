@@ -5,13 +5,20 @@
 
 const { GoogleGenAI } = require('@google/genai');
 
-const API_KEY = 'AQ.Ab8RN6ITcpfrAo9F2j5iRvASpb3TfyoWRY0noc7Py7N41ybeSQ';
+const API_KEY = process.env.NEXT_PUBLIC_NANO_BANANA_API_KEY || process.env.NANO_BANANA_API_KEY;
 const MODEL = 'gemini-2.5-flash-image';
 
 async function testImageGeneration() {
   console.log('\n🎨 TESTING GEMINI 2.5 FLASH IMAGE');
   console.log('='.repeat(50));
   console.log(`📦 Model: ${MODEL}`);
+  
+  if (!API_KEY) {
+    console.error('❌ ERROR: API key not found!');
+    console.error('Please set NEXT_PUBLIC_NANO_BANANA_API_KEY or NANO_BANANA_API_KEY environment variable');
+    process.exit(1);
+  }
+  
   console.log(`🔑 API Key: ${API_KEY.substring(0, 20)}...`);
   console.log('='.repeat(50) + '\n');
 
