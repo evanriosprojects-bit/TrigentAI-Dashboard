@@ -46,10 +46,10 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-let app: FirebaseApp;
-let auth: Auth;
-let db: Firestore;
-let firebaseStorage: FirebaseStorage;
+let app: FirebaseApp | undefined;
+let auth: Auth | undefined;
+let db: Firestore | undefined;
+let firebaseStorage: FirebaseStorage | undefined;
 let analytics: Analytics | null = null;
 
 if (typeof window !== 'undefined') {
@@ -73,6 +73,28 @@ if (typeof window !== 'undefined') {
   }
 }
 
+// Create safe exports that throw helpful errors on server-side
+const getAuthInstance = (): Auth => {
+  if (!auth) {
+    throw new Error('Auth is only available on the client side');
+  }
+  return auth;
+};
+
+const getDbInstance = (): Firestore => {
+  if (!db) {
+    throw new Error('Firestore is only available on the client side');
+  }
+  return db;
+};
+
+const getStorageInstance = (): FirebaseStorage => {
+  if (!firebaseStorage) {
+    throw new Error('Storage is only available on the client side');
+  }
+  return firebaseStorage;
+};
+
 // Firebase Service Class
 export class FirebaseService {
   private static instance: FirebaseService;
@@ -91,12 +113,14 @@ export class FirebaseService {
 
   // Authentication Methods
   async signIn(email: string, password: string): Promise<User> {
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    const authInstance = getAuthInstance();
+    const userCredential = await signInWithEmailAndPassword(authInstance, email, password);
     return userCredential.user;
   }
 
   async signUp(email: string, password: string, displayName?: string): Promise<User> {
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    const authInstance = getAuthInstance();
+    const userCredential = await createUserWithEmailAndPassword(authInstance, email, password);
     const user = userCredential.user;
     
     // Create user profile in Firestore
@@ -110,20 +134,24 @@ export class FirebaseService {
   }
 
   async signOut(): Promise<void> {
-    return signOut(auth);
+    const authInstance = getAuthInstance();
+    return signOut(authInstance);
   }
 
   onAuthStateChange(callback: (user: User | null) => void): () => void {
-    return onAuthStateChanged(auth, callback);
+    const authInstance = getAuthInstance();
+    return onAuthStateChanged(authInstance, callback);
   }
 
   getCurrentUser(): User | null {
+    if (!auth) return null;
     return auth.currentUser;
   }
 
   // Firestore Methods - Users
   async createUserProfile(userId: string, data: any): Promise<void> {
-    await setDoc(doc(db, 'users', userId), {
+    const dbInstance = getDbInstance();
+    await setDoc(doc(dbInstance, 'users', userId), {
       ...data,
       created_at: Timestamp.now(),
       updated_at: Timestamp.now()
@@ -131,7 +159,8 @@ export class FirebaseService {
   }
 
   async getUserProfile(userId: string): Promise<any> {
-    const docSnap = await getDoc(doc(db, 'users', userId));
+    const dbInstance = getDbInstance();
+    const docSnap = await getDoc(doc(dbInstance, 'users', userId));
     if (docSnap.exists()) {
       return { id: docSnap.id, ...docSnap.data() };
     }
@@ -139,7 +168,8 @@ export class FirebaseService {
   }
 
   async updateUserProfile(userId: string, data: any): Promise<void> {
-    await updateDoc(doc(db, 'users', userId), {
+    const dbInstance = getDbInstance();
+    await updateDoc(doc(dbInstance, 'users', userId), {
       ...data,
       updated_at: Timestamp.now()
     });
@@ -147,7 +177,8 @@ export class FirebaseService {
 
   // Firestore Methods - Workspaces
   async createWorkspace(userId: string, data: any): Promise<string> {
-    const workspaceRef = doc(collection(db, 'workspaces'));
+    const dbInstance = getDbInstance();
+    const workspaceRef = doc(collection(dbInstance, 'workspaces'));
     await setDoc(workspaceRef, {
       ...data,
       user_id: userId,
@@ -158,8 +189,9 @@ export class FirebaseService {
   }
 
   async getWorkspaces(userId: string): Promise<any[]> {
+    const dbInstance = getDbInstance();
     const q = query(
-      collection(db, 'workspaces'),
+      collection(dbInstance, 'workspaces'),
       where('user_id', '==', userId),
       orderBy('updated_at', 'desc')
     );
@@ -168,19 +200,22 @@ export class FirebaseService {
   }
 
   async updateWorkspace(workspaceId: string, data: any): Promise<void> {
-    await updateDoc(doc(db, 'workspaces', workspaceId), {
+    const dbInstance = getDbInstance();
+    await updateDoc(doc(dbInstance, 'workspaces', workspaceId), {
       ...data,
       updated_at: Timestamp.now()
     });
   }
 
   async deleteWorkspace(workspaceId: string): Promise<void> {
-    await deleteDoc(doc(db, 'workspaces', workspaceId));
+    const dbInstance = getDbInstance();
+    await deleteDoc(doc(dbInstance, 'workspaces', workspaceId));
   }
 
   // Firestore Methods - Automations
   async createAutomation(userId: string, data: any): Promise<string> {
-    const automationRef = doc(collection(db, 'automations'));
+    const dbInstance = getDbInstance();
+    const automationRef = doc(collection(dbInstance, 'automations'));
     await setDoc(automationRef, {
       ...data,
       user_id: userId,
@@ -192,8 +227,9 @@ export class FirebaseService {
   }
 
   async getAutomations(userId: string): Promise<any[]> {
+    const dbInstance = getDbInstance();
     const q = query(
-      collection(db, 'automations'),
+      collection(dbInstance, 'automations'),
       where('user_id', '==', userId),
       orderBy('created_at', 'desc')
     );
@@ -202,19 +238,22 @@ export class FirebaseService {
   }
 
   async updateAutomation(automationId: string, data: any): Promise<void> {
-    await updateDoc(doc(db, 'automations', automationId), {
+    const dbInstance = getDbInstance();
+    await updateDoc(doc(dbInstance, 'automations', automationId), {
       ...data,
       updated_at: Timestamp.now()
     });
   }
 
   async deleteAutomation(automationId: string): Promise<void> {
-    await deleteDoc(doc(db, 'automations', automationId));
+    const dbInstance = getDbInstance();
+    await deleteDoc(doc(dbInstance, 'automations', automationId));
   }
 
   // Firestore Methods - Social Posts
   async createSocialPost(userId: string, data: any): Promise<string> {
-    const postRef = doc(collection(db, 'social_posts'));
+    const dbInstance = getDbInstance();
+    const postRef = doc(collection(dbInstance, 'social_posts'));
     await setDoc(postRef, {
       ...data,
       user_id: userId,
@@ -224,8 +263,9 @@ export class FirebaseService {
   }
 
   async getSocialPosts(userId: string, limitCount: number = 50): Promise<any[]> {
+    const dbInstance = getDbInstance();
     const q = query(
-      collection(db, 'social_posts'),
+      collection(dbInstance, 'social_posts'),
       where('user_id', '==', userId),
       orderBy('created_at', 'desc'),
       limit(limitCount)
@@ -235,12 +275,14 @@ export class FirebaseService {
   }
 
   async deleteSocialPost(postId: string): Promise<void> {
-    await deleteDoc(doc(db, 'social_posts', postId));
+    const dbInstance = getDbInstance();
+    await deleteDoc(doc(dbInstance, 'social_posts', postId));
   }
 
   // Firestore Methods - Reports
   async createReport(userId: string, data: any): Promise<string> {
-    const reportRef = doc(collection(db, 'reports'));
+    const dbInstance = getDbInstance();
+    const reportRef = doc(collection(dbInstance, 'reports'));
     await setDoc(reportRef, {
       ...data,
       user_id: userId,
@@ -250,17 +292,18 @@ export class FirebaseService {
   }
 
   async getReports(userId: string, agent?: string): Promise<any[]> {
+    const dbInstance = getDbInstance();
     let q;
     if (agent) {
       q = query(
-        collection(db, 'reports'),
+        collection(dbInstance, 'reports'),
         where('user_id', '==', userId),
         where('agent', '==', agent),
         orderBy('created_at', 'desc')
       );
     } else {
       q = query(
-        collection(db, 'reports'),
+        collection(dbInstance, 'reports'),
         where('user_id', '==', userId),
         orderBy('created_at', 'desc')
       );
@@ -270,12 +313,14 @@ export class FirebaseService {
   }
 
   async deleteReport(reportId: string): Promise<void> {
-    await deleteDoc(doc(db, 'reports', reportId));
+    const dbInstance = getDbInstance();
+    await deleteDoc(doc(dbInstance, 'reports', reportId));
   }
 
   // Firestore Methods - Uploads
   async createUpload(userId: string, data: any): Promise<string> {
-    const uploadRef = doc(collection(db, 'uploads'));
+    const dbInstance = getDbInstance();
+    const uploadRef = doc(collection(dbInstance, 'uploads'));
     await setDoc(uploadRef, {
       ...data,
       user_id: userId,
@@ -285,8 +330,9 @@ export class FirebaseService {
   }
 
   async getUploads(userId: string): Promise<any[]> {
+    const dbInstance = getDbInstance();
     const q = query(
-      collection(db, 'uploads'),
+      collection(dbInstance, 'uploads'),
       where('user_id', '==', userId),
       orderBy('uploaded_at', 'desc')
     );
@@ -295,12 +341,14 @@ export class FirebaseService {
   }
 
   async deleteUpload(uploadId: string): Promise<void> {
-    await deleteDoc(doc(db, 'uploads', uploadId));
+    const dbInstance = getDbInstance();
+    await deleteDoc(doc(dbInstance, 'uploads', uploadId));
   }
 
   // Firestore Methods - Growth Data
   async getGrowthData(userId: string): Promise<any> {
-    const docSnap = await getDoc(doc(db, 'growth_data', userId));
+    const dbInstance = getDbInstance();
+    const docSnap = await getDoc(doc(dbInstance, 'growth_data', userId));
     if (docSnap.exists()) {
       return { id: docSnap.id, ...docSnap.data() };
     }
@@ -331,12 +379,13 @@ export class FirebaseService {
       updated_at: Timestamp.now()
     };
     
-    await setDoc(doc(db, 'growth_data', userId), defaultData);
+    await setDoc(doc(dbInstance, 'growth_data', userId), defaultData);
     return defaultData;
   }
 
   async updateGrowthData(userId: string, data: any): Promise<void> {
-    await setDoc(doc(db, 'growth_data', userId), {
+    const dbInstance = getDbInstance();
+    await setDoc(doc(dbInstance, 'growth_data', userId), {
       ...data,
       user_id: userId,
       updated_at: Timestamp.now()
@@ -345,7 +394,8 @@ export class FirebaseService {
 
   // Firestore Methods - SWOT Analysis
   async createSWOTAnalysis(userId: string, data: any): Promise<string> {
-    const swotRef = doc(collection(db, 'swot_analysis'));
+    const dbInstance = getDbInstance();
+    const swotRef = doc(collection(dbInstance, 'swot_analysis'));
     await setDoc(swotRef, {
       ...data,
       user_id: userId,
@@ -356,8 +406,9 @@ export class FirebaseService {
   }
 
   async getSWOTAnalyses(userId: string): Promise<any[]> {
+    const dbInstance = getDbInstance();
     const q = query(
-      collection(db, 'swot_analysis'),
+      collection(dbInstance, 'swot_analysis'),
       where('user_id', '==', userId),
       orderBy('updated_at', 'desc')
     );
@@ -366,25 +417,29 @@ export class FirebaseService {
   }
 
   async updateSWOTAnalysis(swotId: string, data: any): Promise<void> {
-    await updateDoc(doc(db, 'swot_analysis', swotId), {
+    const dbInstance = getDbInstance();
+    await updateDoc(doc(dbInstance, 'swot_analysis', swotId), {
       ...data,
       updated_at: Timestamp.now()
     });
   }
 
   async deleteSWOTAnalysis(swotId: string): Promise<void> {
-    await deleteDoc(doc(db, 'swot_analysis', swotId));
+    const dbInstance = getDbInstance();
+    await deleteDoc(doc(dbInstance, 'swot_analysis', swotId));
   }
 
   // Storage Methods
   async uploadFile(userId: string, file: File, path: string): Promise<string> {
-    const storageRef = ref(firebaseStorage, `${userId}/${path}/${file.name}`);
+    const storageInstance = getStorageInstance();
+    const storageRef = ref(storageInstance, `${userId}/${path}/${file.name}`);
     await uploadBytes(storageRef, file);
     return getDownloadURL(storageRef);
   }
 
   async deleteFile(filePath: string): Promise<void> {
-    const storageRef = ref(firebaseStorage, filePath);
+    const storageInstance = getStorageInstance();
+    const storageRef = ref(storageInstance, filePath);
     await deleteObject(storageRef);
   }
 }

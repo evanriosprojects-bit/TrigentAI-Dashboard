@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/lib/store';
 import DatabaseService, { Workspace } from '@/lib/database';
-import { auth } from '@/lib/firebase';
 
 export function useWorkspaces() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -22,13 +21,16 @@ export function useWorkspaces() {
     }
 
     try {
-      if (mode === 'cloud' && auth.currentUser) {
-        const userWorkspaces = await DatabaseService.getUserWorkspaces(auth.currentUser.uid);
-        setWorkspaces(userWorkspaces);
-        
-        // Set first workspace as current if none selected
-        if (!currentWorkspace && userWorkspaces.length > 0) {
-          setCurrentWorkspace(userWorkspaces[0]);
+      if (mode === 'cloud') {
+        const { auth } = await import('@/lib/firebase');
+        if (auth && auth.currentUser) {
+          const userWorkspaces = await DatabaseService.getUserWorkspaces(auth.currentUser.uid);
+          setWorkspaces(userWorkspaces);
+          
+          // Set first workspace as current if none selected
+          if (!currentWorkspace && userWorkspaces.length > 0) {
+            setCurrentWorkspace(userWorkspaces[0]);
+          }
         }
       }
     } catch (error) {
@@ -39,11 +41,16 @@ export function useWorkspaces() {
   };
 
   const createWorkspace = async (name: string, description?: string) => {
-    if (!user || mode !== 'cloud' || !auth.currentUser) {
+    if (!user || mode !== 'cloud') {
       throw new Error('User not authenticated');
     }
 
     try {
+      const { auth } = await import('@/lib/firebase');
+      if (!auth || !auth.currentUser) {
+        throw new Error('Firebase auth not available');
+      }
+
       const workspaceId = await DatabaseService.createWorkspace(auth.currentUser.uid, {
         name,
         description,
