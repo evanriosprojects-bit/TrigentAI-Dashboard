@@ -3,7 +3,14 @@ const { GoogleGenAI } = require('@google/genai');
 async function testNewAPIKey() {
   console.log('🧪 Testing new API key with Gemini 2.5 Flash Image...\n');
   
-  const apiKey = 'AIzaSyBGQz6G6DYIZptWtJiK5JnqwoGxonBrGKo';
+  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+  
+  if (!apiKey) {
+    console.error('❌ ERROR: API key not found!');
+    console.error('Please set NEXT_PUBLIC_GEMINI_API_KEY or GEMINI_API_KEY environment variable');
+    process.exit(1);
+  }
+  
   console.log('🔑 API Key format:', apiKey.substring(0, 10) + '...');
   
   try {

@@ -1,8 +1,14 @@
 // Test NewsData.io API
-const API_KEY = 'pub_7bb2688cac2944e08d153e1fc5a0d858';
+const API_KEY = process.env.NEWSDATA_API_KEY || process.env.NEXT_PUBLIC_NEWSDATA_API_KEY;
 
 async function testNewsDataAPI() {
   console.log('🧪 Testing NewsData.io API...\n');
+  
+  if (!API_KEY) {
+    console.error('❌ ERROR: API key not found!');
+    console.error('Please set NEWSDATA_API_KEY or NEXT_PUBLIC_NEWSDATA_API_KEY environment variable');
+    process.exit(1);
+  }
 
   try {
     // Test 1: Latest News

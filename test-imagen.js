@@ -3,11 +3,17 @@
  * Tests the new image generation service with different parameters
  */
 
-const API_KEY = 'AIzaSyCd0-T1nLAEABtWXvfPDr4IBPt1o7syugg';
+const API_KEY = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
 
 async function testImagenAPI() {
   console.log('🎨 Testing Imagen 4.0 API\n');
   console.log('='.repeat(50));
+  
+  if (!API_KEY) {
+    console.error('❌ ERROR: API key not found!');
+    console.error('Please set NEXT_PUBLIC_GEMINI_API_KEY or GEMINI_API_KEY environment variable');
+    process.exit(1);
+  }
   
   // Test 1: Standard model with 3 images
   console.log('\n📷 Test 1: Standard model (imagen-4.0-generate-001) - 3 images');
