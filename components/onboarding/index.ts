@@ -1,0 +1,11 @@
+export { OnboardingFlow } from './onboarding-flow';
+export { OnboardingProgress } from './onboarding-progress';
+export { WelcomeStep } from './steps/welcome-step';
+export { ProfileStep } from './steps/profile-step';
+export { WorkspaceStep } from './steps/workspace-step';
+export { LocationStep } from './steps/location-step';
+export { GoalsStep } from './steps/goals-step';
+export { PlanStep } from './steps/plan-step';
+export { IntegrationsStep } from './steps/integrations-step';
+export { SummaryStep } from './steps/summary-step';
+export { SetupAnimation } from './steps/setup-animation';

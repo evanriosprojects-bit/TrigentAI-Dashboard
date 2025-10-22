@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <linearGradient id="jira-gradient" x1="22.034" y1="9.194" x2="13.223" y2="18.842" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0052CC"/>
+      <stop offset="1" stop-color="#2684FF"/>
+    </linearGradient>
+  </defs>
+  <path d="M27.545 15.455L16.545 4.455L16 4L6.455 13.545L4 16L16 28L28 16L27.545 15.455ZM16 20.182L11.818 16L16 11.818L20.182 16L16 20.182Z" fill="url(#jira-gradient)"/>
+</svg>

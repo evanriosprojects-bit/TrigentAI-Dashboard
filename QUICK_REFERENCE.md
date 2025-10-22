@@ -33,7 +33,7 @@ npm start
 - Services: Auth, Firestore, Storage, Analytics
 
 ### 2. **Google GenAI** (AI Features)
-- API Key: AIzaSyCd0-T1nLAEABtWXvfPDr4IBPt1o7syugg
+-- API Key: [REDACTED]
 - Used for: Text generation, image creation (Imagen 4.0)
 
 ### 3. **NewsData.io** (News Feed)
@@ -140,7 +140,7 @@ Configuration
 
 ```env
 # Google GenAI
-NEXT_PUBLIC_GOOGLE_CLOUD_API_KEY=AIzaSyCd0-...
+NEXT_PUBLIC_GOOGLE_CLOUD_API_KEY=[REDACTED]
 
 # NewsData API
 NEXT_PUBLIC_NEWSDATA_API_KEY=pub_7bb2688cac...

@@ -105,7 +105,7 @@ Move hardcoded Firebase config to environment variables:
 
 **Create `.env.production`:**
 ```env
-NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSyCClmtOtcXW07MKSCrPRf0_x1-cTb0Rg9g
+NEXT_PUBLIC_FIREBASE_API_KEY=[REDACTED]
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=trigentai.firebaseapp.com
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=trigentai
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=trigentai.firebasestorage.app

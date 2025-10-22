@@ -113,7 +113,7 @@ Updated AI-Powered Content Creation panel:
 NEXT_PUBLIC_GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
-**API Key Status**: ✅ Verified working (AIzaSyCd0-T1nLAEABtWXvfPDr4IBPt1o7syugg)
+**API Key Status**: ✅ Verified working ([REDACTED])
 
 **Models Used**:
 - Text Generation: `gemini-2.0-flash-exp` (working)
