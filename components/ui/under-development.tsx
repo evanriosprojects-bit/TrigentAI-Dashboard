@@ -10,7 +10,7 @@ export function UnderDevelopment() {
       <Card className="max-w-2xl w-full shadow-2xl">
         <CardBody className="p-8 md:p-12 text-center">
           <div className="flex justify-center mb-8 animate-pulse">
-            <TrigentLogo className="h-20 w-20" />
+            <TrigentLogo size="xl" />
           </div>
           
           <div className="flex justify-center gap-4 mb-6">
