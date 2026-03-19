@@ -1,0 +1,113 @@
+# BI Agent Configuration
+
+agent:
+  name: "TrigentAI Business Intelligence Agent"
+  description: "An intelligent business analytics assistant that helps users analyze data, generate insights, and create visualizations."
+  version: "1.0.0"
+
+# Model Configuration
+model:
+  provider: "google"
+  name: "gemini-2.0-flash"  # or gemini-1.5-pro for complex tasks
+  temperature: 0.3
+  max_tokens: 8192
+  top_p: 0.95
+
+# Agent Capabilities
+capabilities:
+  - document_analysis
+  - data_visualization
+  - web_search
+  - google_workspace_integration
+  - natural_language_queries
+
+# Tools Configuration
+tools:
+  document_tool:
+    enabled: true
+    max_file_size_mb: 50
+    supported_formats:
+      - csv
+      - xlsx
+      - xls
+      - pdf
+      - docx
+      - txt
+      - json
+
+  google_workspace_tool:
+    enabled: true
+    services:
+      gmail:
+        enabled: true
+        max_emails: 100
+      drive:
+        enabled: true
+        max_files: 50
+      sheets:
+        enabled: true
+        max_rows: 10000
+      docs:
+        enabled: true
+      calendar:
+        enabled: true
+        days_ahead: 30
+        days_back: 30
+
+  # GWS CLI Tool for advanced workflow operations
+  # Uses @googleworkspace/cli for complex multi-step operations
+  gws_cli_tool:
+    enabled: true
+    timeout_seconds: 60
+    workflows:
+      - standup_report
+      - meeting_prep
+      - weekly_digest
+      - inbox_triage
+    actions:
+      - send_email
+      - reply_to_email
+      - create_event
+      - upload_file
+      - append_to_sheet
+      - append_to_doc
+      - send_chat
+
+  web_search_tool:
+    enabled: true
+    max_results: 10
+    search_engines:
+      - google_custom_search
+      - news_api
+
+  visualization_tool:
+    enabled: true
+    chart_types:
+      - bar
+      - line
+      - pie
+      - scatter
+      - histogram
+      - heatmap
+      - treemap
+    output_formats:
+      - html
+      - png
+      - svg
+      - json
+
+# Memory Configuration
+memory:
+  enabled: true
+  type: "conversation"
+  max_turns: 20
+
+# Logging
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# Rate Limiting
+rate_limits:
+  requests_per_minute: 60
+  tokens_per_minute: 100000

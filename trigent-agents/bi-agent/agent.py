@@ -20,6 +20,7 @@ from google.genai import types
 # Import custom tools
 from tools.document_tool import DocumentTool
 from tools.google_workspace_tool import GoogleWorkspaceTool
+from tools.gws_cli_tool import GWSCliTool  # New: Google Workspace CLI for workflows
 from tools.web_search_tool import WebSearchTool
 from tools.visualization_tool import VisualizationTool
 
@@ -108,6 +109,10 @@ class BIAgent:
         ):
             tools["google_workspace"] = GoogleWorkspaceTool
 
+        # GWS CLI Tool for advanced workflow operations
+        if self.config.get("tools", {}).get("gws_cli_tool", {}).get("enabled", True):
+            tools["gws_cli"] = GWSCliTool
+
         if self.config.get("tools", {}).get("web_search_tool", {}).get("enabled", True):
             tools["web_search"] = WebSearchTool
 
@@ -144,6 +149,13 @@ class BIAgent:
             if user_context:
                 workspace_tool.set_user_context(user_context)
             tools.append(workspace_tool)
+
+        # GWS CLI Tool for advanced workflows (needs user's OAuth tokens)
+        if "gws_cli" in self.base_tools:
+            gws_cli_tool = self.base_tools["gws_cli"]()
+            if user_context:
+                gws_cli_tool.set_user_context(user_context)
+            tools.append(gws_cli_tool)
 
         # Web Search Tool (no user context needed)
         if "web_search" in self.base_tools:
