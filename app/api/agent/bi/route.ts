@@ -36,7 +36,7 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 });
 
 // Cloud Run BI Agent URL
-const BI_AGENT_URL = process.env.BI_AGENT_URL || 'https://bi-agent-gc5eck2jzq-uc.a.run.app';
+const BI_AGENT_URL = process.env.BI_AGENT_URL || 'https://bi-agent-839223681631.us-central1.run.app';
 
 // Fallback: Google AI Configuration for direct API calls
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || 
