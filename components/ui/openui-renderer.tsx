@@ -943,7 +943,8 @@ function analyzeContent(content: string, responseType?: string) {
   });
 
   // Detect tables (markdown tables)
-  const tableRegex = /\|(.+)\|\n\|[-:\s|]+\|\n((?:\|.+\|\n?)+)/g;
+  // Note: Using \x2d (hyphen) and \x3a (colon) to avoid Tailwind CSS parser issues
+  const tableRegex = /\|(.+)\|\n\|[\x2d\x3a\s|]+\|\n((?:\|.+\|\n?)+)/g;
   let tableMatch;
   while ((tableMatch = tableRegex.exec(content)) !== null) {
     const headers = tableMatch[1].split('|').map(h => h.trim()).filter(h => h);
