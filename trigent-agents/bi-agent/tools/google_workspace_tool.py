@@ -14,7 +14,9 @@ Production-Ready:
 - Comprehensive logging
 """
 
+import logging
 import os
+import random
 import sys
 import base64
 import json
@@ -23,6 +25,8 @@ from datetime import datetime, timedelta
 import asyncio
 
 from google.genai import types
+
+logger = logging.getLogger("bi-agent.gws")
 
 # Import UserContext for type hints (avoid circular imports)
 if TYPE_CHECKING:
@@ -167,6 +171,10 @@ class GoogleWorkspaceTool:
         # Fall back to generic Google
         return self.user_context.has_service("google")
 
+    # Maximum retries for transient errors (429, 500, 503)
+    MAX_RETRIES = 3
+    BASE_RETRY_DELAY = 1.0  # seconds
+
     async def _make_request(
         self,
         url: str,
@@ -175,7 +183,7 @@ class GoogleWorkspaceTool:
         data: Optional[Dict] = None,
         params: Optional[Dict] = None,
     ) -> Dict[str, Any]:
-        """Make an authenticated API request."""
+        """Make an authenticated API request with retry logic."""
         import aiohttp
 
         access_token = self._get_access_token(service)
@@ -191,27 +199,64 @@ class GoogleWorkspaceTool:
             "Content-Type": "application/json",
         }
 
-        try:
-            async with aiohttp.ClientSession() as session:
-                if method == "GET":
-                    async with session.get(
-                        url, headers=headers, params=params
-                    ) as response:
-                        return await self._handle_response(response, service)
-                elif method == "POST":
-                    async with session.post(
-                        url, headers=headers, json=data, params=params
-                    ) as response:
-                        return await self._handle_response(response, service)
-                elif method == "PUT":
-                    async with session.put(
-                        url, headers=headers, json=data, params=params
-                    ) as response:
-                        return await self._handle_response(response, service)
-        except aiohttp.ClientError as e:
-            return {"error": f"Network error: {str(e)}"}
-        except Exception as e:
-            return {"error": f"Request failed: {str(e)}"}
+        last_error: Optional[Dict[str, Any]] = None
+
+        for attempt in range(self.MAX_RETRIES + 1):
+            try:
+                async with aiohttp.ClientSession() as session:
+                    if method == "GET":
+                        async with session.get(
+                            url, headers=headers, params=params
+                        ) as response:
+                            result = await self._handle_response(response, service)
+                    elif method == "POST":
+                        async with session.post(
+                            url, headers=headers, json=data, params=params
+                        ) as response:
+                            result = await self._handle_response(response, service)
+                    elif method == "PUT":
+                        async with session.put(
+                            url, headers=headers, json=data, params=params
+                        ) as response:
+                            result = await self._handle_response(response, service)
+                    else:
+                        return {"error": f"Unsupported method: {method}"}
+
+                    # If response is not a retryable error, return immediately
+                    if not result.get("_retryable"):
+                        return result
+
+                    # Retryable error - backoff and retry
+                    last_error = result
+                    if attempt < self.MAX_RETRIES:
+                        delay = self.BASE_RETRY_DELAY * (2 ** attempt) + random.uniform(0, 1)
+                        retry_after = result.get("_retry_after")
+                        if retry_after:
+                            delay = max(delay, retry_after)
+                        logger.warning(
+                            "Retryable error from %s (attempt %d/%d), retrying in %.1fs: %s",
+                            service, attempt + 1, self.MAX_RETRIES, delay, result.get("error"),
+                        )
+                        await asyncio.sleep(delay)
+
+            except aiohttp.ClientError as e:
+                last_error = {"error": f"Network error: {str(e)}"}
+                if attempt < self.MAX_RETRIES:
+                    delay = self.BASE_RETRY_DELAY * (2 ** attempt) + random.uniform(0, 1)
+                    logger.warning(
+                        "Network error for %s (attempt %d/%d), retrying in %.1fs: %s",
+                        service, attempt + 1, self.MAX_RETRIES, delay, str(e),
+                    )
+                    await asyncio.sleep(delay)
+            except Exception as e:
+                logger.error("Unexpected error calling %s: %s", service, e, exc_info=True)
+                return {"error": f"Request failed: {str(e)}"}
+
+        # All retries exhausted
+        if last_error:
+            last_error.pop("_retryable", None)
+            last_error.pop("_retry_after", None)
+        return last_error or {"error": "Request failed after retries"}
 
     async def _handle_response(self, response, service: str) -> Dict[str, Any]:
         """Handle API response with proper error handling."""
@@ -226,7 +271,7 @@ class GoogleWorkspaceTool:
         elif response.status == 403:
             return {
                 "error": "Access denied",
-                "message": f"You don't have permission to access this {service} resource.",
+                "message": f"You don't have permission to access this {service} resource. Please reconnect with the required permissions.",
             }
         elif response.status == 404:
             return {
@@ -234,13 +279,30 @@ class GoogleWorkspaceTool:
                 "message": "The requested resource was not found.",
             }
         elif response.status == 429:
+            # Parse Retry-After header if available
+            retry_after = None
+            retry_header = response.headers.get("Retry-After")
+            if retry_header:
+                try:
+                    retry_after = float(retry_header)
+                except ValueError:
+                    pass
             return {
                 "error": "Rate limited",
-                "message": "Too many requests. Please try again later.",
+                "message": "Too many requests to Google API. Retrying automatically...",
+                "_retryable": True,
+                "_retry_after": retry_after,
+            }
+        elif response.status in (500, 502, 503):
+            return {
+                "error": f"Google API server error ({response.status})",
+                "message": "Google API is temporarily unavailable. Retrying...",
+                "_retryable": True,
             }
         else:
             error_text = await response.text()
-            return {"error": f"API error ({response.status})", "details": error_text}
+            logger.error("API error %d from %s: %s", response.status, service, error_text[:500])
+            return {"error": f"API error ({response.status})", "details": error_text[:500]}
 
     def get_declarations(self) -> List[types.FunctionDeclaration]:
         """Return function declarations for this tool."""

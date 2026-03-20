@@ -109,7 +109,7 @@ interface TableData {
 interface KpiData {
   title: string;
   value: string | number;
-  change?: number;
+  change?: number | string;
   trend?: 'up' | 'down' | 'stable' | 'neutral';
   trend_color?: string;
   icon?: string;
@@ -775,15 +775,16 @@ function UnifiedChartRenderer({
 
 function normalizeKpiData(viz: VisualizationConfig): KpiData {
   // Backend sends flat fields on the viz object itself
+  // Python viz tool uses "label" instead of "title" for KPI cards
   const d = (viz.data ?? {}) as Record<string, unknown>;
   return {
-    title: (viz.title ?? d.title ?? 'KPI') as string,
+    title: (viz.title ?? d.title ?? d.label ?? 'KPI') as string,
     value: (viz.value ?? d.value ?? '-') as string | number,
     change: (viz.change ?? d.change) as number | undefined,
     trend: (viz.trend ?? d.trend ?? 'neutral') as KpiData['trend'],
     trend_color: (viz.trend_color ?? d.trend_color) as string | undefined,
     icon: (viz.icon ?? d.icon) as string | undefined,
-    description: d.description as string | undefined,
+    description: (d.description ?? d.period) as string | undefined,
   };
 }
 
@@ -799,6 +800,12 @@ function KpiCard({ data }: { data: KpiData }) {
     trendNormalized === 'down' ? 'bg-red-500/10' :
     'bg-neutral-500/10';
 
+  // Normalize change: Python backend may send string like "+12.5%" or ""
+  const changeValue = typeof data.change === 'string'
+    ? (data.change.trim() ? parseFloat(data.change.replace(/[%+]/g, '')) : undefined)
+    : data.change;
+  const hasChange = changeValue !== undefined && changeValue !== null && !isNaN(changeValue as number);
+
   const IconComponent = data.icon ? getIconByName(data.icon) : null;
 
   return (
@@ -809,10 +816,10 @@ function KpiCard({ data }: { data: KpiData }) {
           {IconComponent && <IconComponent className="w-4 h-4 text-neutral-600" />}
         </div>
         <div className="text-2xl font-bold text-white tracking-tight mb-1">{data.value}</div>
-        {data.change !== undefined && data.change !== null && (
+        {hasChange && (
           <div className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${trendBg} ${trendClass}`}>
             <TrendIcon className="w-3 h-3" />
-            <span>{data.change > 0 ? '+' : ''}{data.change}%</span>
+            <span>{(changeValue as number) > 0 ? '+' : ''}{changeValue}%</span>
           </div>
         )}
         {data.description && (
@@ -949,10 +956,11 @@ function SortableTable({
 // ---------------------------------------------------------------------------
 
 function DashboardLayout({ viz }: { viz: VisualizationConfig }) {
-  const d = viz.data as DashboardData | undefined;
+  const d = viz.data as (DashboardData & { sections?: VisualizationConfig[] }) | undefined;
   const title = viz.title ?? d?.title ?? 'Dashboard';
   const layout = (viz.layout ?? d?.layout ?? 'grid') as string;
-  const charts = viz.charts ?? d?.charts ?? [];
+  // Backend may send "sections" (Python viz tool) or "charts" (frontend convention)
+  const charts = viz.charts ?? d?.charts ?? d?.sections ?? [];
 
   const gridClass =
     layout === 'columns' ? 'grid grid-cols-1 md:grid-cols-2 gap-4' :

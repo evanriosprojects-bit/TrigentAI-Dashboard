@@ -1,230 +1,289 @@
 import { NextResponse } from 'next/server';
+import { extractBrandAssets } from 'openbrand';
 
-// Enhanced color extraction from website meta tags, CSS, and stylesheets
+// Brand asset extraction using openbrand (self-hosted, no API key)
+// Falls back to manual CSS extraction if openbrand fails
 export async function POST(request: Request) {
   try {
-    const { url } = await request.json();
-    
+    const { url, userId, workspaceId } = await request.json();
+
     if (!url) {
       return NextResponse.json(
         { error: 'URL is required' },
         { status: 400 }
       );
     }
-    
+
     // Normalize URL
     let normalizedUrl = url;
     if (!normalizedUrl.startsWith('http')) {
       normalizedUrl = `https://${normalizedUrl}`;
     }
-    
-    console.log(`[extract-colors] Fetching: ${normalizedUrl}`);
-    
-    try {
-      // Fetch the website HTML to extract meta colors
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000); // Increased timeout
-      
-      const pageResponse = await fetch(normalizedUrl, {
-        signal: controller.signal,
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-          'Accept-Language': 'en-US,en;q=0.5',
-          'Cache-Control': 'no-cache',
-        },
-        redirect: 'follow',
-      });
-      
-      clearTimeout(timeoutId);
-      
-      if (!pageResponse.ok) {
-        console.log(`[extract-colors] HTTP ${pageResponse.status} from ${normalizedUrl}`);
-        throw new Error(`HTTP ${pageResponse.status}`);
-      }
-      
-      const html = await pageResponse.text();
-      console.log(`[extract-colors] Got ${html.length} bytes of HTML`);
-      
-      const extractedColors: { color: string; priority: number; source: string }[] = [];
-      
-      // Helper to add color with priority (higher = more important)
-      const addColor = (color: string, priority: number, source: string) => {
-        const normalized = normalizeColor(color);
-        if (normalized && isValidBrandColor(normalized)) {
-          extractedColors.push({ color: normalized, priority, source });
-        }
-      };
-      
-      // 1. Extract theme-color meta tag (highest priority)
-      const themeColorMatch = html.match(/<meta[^>]*name=["']theme-color["'][^>]*content=["']([^"']+)["']/i)
-        || html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*name=["']theme-color["']/i);
-      if (themeColorMatch) {
-        console.log(`[extract-colors] Found theme-color: ${themeColorMatch[1]}`);
-        addColor(themeColorMatch[1], 100, 'theme-color');
-      }
-      
-      // 2. Extract msapplication-TileColor
-      const tileColorMatch = html.match(/<meta[^>]*name=["']msapplication-TileColor["'][^>]*content=["']([^"']+)["']/i);
-      if (tileColorMatch) {
-        addColor(tileColorMatch[1], 90, 'tile-color');
-      }
-      
-      // 3. Extract Open Graph color
-      const ogColorMatch = html.match(/<meta[^>]*property=["']og:theme_color["'][^>]*content=["']([^"']+)["']/i);
-      if (ogColorMatch) {
-        addColor(ogColorMatch[1], 85, 'og-theme');
-      }
-      
-      // 4. Extract ALL hex colors from page (broader search)
-      const allHexColors = html.match(/#[a-fA-F0-9]{6}\b/g) || [];
-      const allShortHexColors = html.match(/#[a-fA-F0-9]{3}\b/g) || [];
-      const allColors = [...allHexColors, ...allShortHexColors];
-      
-      // Count color occurrences
-      const colorCounts: Record<string, number> = {};
-      for (const color of allColors) {
-        const normalized = normalizeColor(color);
-        if (normalized && isValidBrandColor(normalized)) {
-          colorCounts[normalized] = (colorCounts[normalized] || 0) + 1;
-        }
-      }
-      
-      // Add frequently used colors (appear 3+ times)
-      Object.entries(colorCounts)
-        .filter(([_, count]) => count >= 3)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10)
-        .forEach(([color, count], index) => {
-          addColor(color, 40 - index, `frequent-${count}x`);
-        });
 
-      // 5. Extract CSS custom properties (variables)
-      const cssVarPatterns = [
-        /--(?:primary|brand|main|accent|theme|highlight)(?:-color)?:\s*([#][a-fA-F0-9]{3,6})/gi,
-        /--(?:color-)?(?:primary|brand|accent|theme)(?:-\d+)?:\s*([#][a-fA-F0-9]{3,6})/gi,
-        /--(?:btn|button|cta)(?:-primary)?(?:-bg)?(?:-color)?:\s*([#][a-fA-F0-9]{3,6})/gi,
-      ];
-      
-      cssVarPatterns.forEach((pattern, index) => {
-        const matches = html.matchAll(pattern);
-        for (const match of matches) {
-          addColor(match[1], 80 - index * 5, 'css-variable');
+    console.log(`[extract-colors] Extracting brand assets from: ${normalizedUrl}`);
+
+    // PRIMARY: Use openbrand package (self-hosted, no API key)
+    try {
+      const result = await extractBrandAssets(normalizedUrl);
+      console.log('[extract-colors] openbrand result:', JSON.stringify(result, null, 2).slice(0, 500));
+
+      if (result.ok) {
+        const data = result.data;
+
+        // Extract colors
+        const colors: string[] = [];
+        if (data.colors && Array.isArray(data.colors)) {
+          for (const c of data.colors) {
+            const hex = typeof c === 'string' ? c : (c as any)?.hex || (c as any)?.value || (c as any)?.color;
+            if (hex && typeof hex === 'string' && /^#[a-fA-F0-9]{3,8}$/.test(hex.trim())) {
+              colors.push(normalizeColor(hex.trim()) || hex.trim().toUpperCase());
+            }
+          }
         }
-      });
-      
-      // 6. Look for colors in style blocks
-      const styleBlockMatch = html.match(/<style[^>]*>([\s\S]*?)<\/style>/gi);
-      if (styleBlockMatch) {
-        const allStyles = styleBlockMatch.join(' ');
-        
-        const brandSelectorPatterns = [
-          /\.(?:primary|brand|accent|theme|highlight)[^{]*\{[^}]*(?:background(?:-color)?|color):\s*([#][a-fA-F0-9]{3,6})/gi,
-          /(?:\.btn-primary|\.button-primary|\.cta-button)[^{]*\{[^}]*background(?:-color)?:\s*([#][a-fA-F0-9]{3,6})/gi,
-          /a[^{]*\{[^}]*color:\s*([#][a-fA-F0-9]{3,6})/gi,
-          /(?:header|nav|\.header|\.navbar)[^{]*\{[^}]*background(?:-color)?:\s*([#][a-fA-F0-9]{3,6})/gi,
-        ];
-        
-        brandSelectorPatterns.forEach((pattern, index) => {
-          const matches = allStyles.matchAll(pattern);
-          for (const match of matches) {
-            addColor(match[1], 60 - index * 5, 'style-block');
+
+        // Extract logos
+        const logos: Array<{ url: string; type: string; width?: number; height?: number }> = [];
+        if (data.logos && Array.isArray(data.logos)) {
+          for (const logo of data.logos) {
+            const logoUrl = typeof logo === 'string' ? logo : (logo as any)?.url || (logo as any)?.src;
+            if (logoUrl) {
+              logos.push({
+                url: logoUrl,
+                type: (logo as any)?.type || 'unknown',
+                width: (logo as any)?.width,
+                height: (logo as any)?.height,
+              });
+            }
           }
-        });
-      }
-      
-      // Sort by priority and get unique colors
-      const sortedColors = extractedColors
-        .sort((a, b) => b.priority - a.priority)
-        .reduce((acc: string[], item) => {
-          if (!acc.includes(item.color)) {
-            acc.push(item.color);
+        }
+
+        // Extract backdrop images
+        const backdrops: string[] = [];
+        if (data.backdrop_images && Array.isArray(data.backdrop_images)) {
+          for (const img of data.backdrop_images) {
+            const imgUrl = typeof img === 'string' ? img : (img as any)?.url || (img as any)?.src;
+            if (imgUrl) backdrops.push(imgUrl);
           }
-          return acc;
-        }, [])
-        .slice(0, 6);
-      
-      console.log(`[extract-colors] Found ${sortedColors.length} colors: ${sortedColors.join(', ')}`);
-      
-      if (sortedColors.length > 0) {
-        return NextResponse.json({
-          success: true,
-          primaryColor: sortedColors[0],
-          palette: sortedColors,
-          source: extractedColors.find(c => c.color === sortedColors[0])?.source || 'extracted'
-        });
+        }
+
+        // Deduplicate similar colors
+        const palette = deduplicateColors(colors.filter((c): c is string => c !== null));
+
+        if (palette.length > 0 || logos.length > 0) {
+          const brandResult = {
+            success: true,
+            brand_name: data.brand_name || null,
+            primaryColor: palette[0] || null,
+            secondaryColor: palette[1] || null,
+            palette,
+            logos,
+            backdrop_images: backdrops,
+            source: 'openbrand',
+          };
+
+          console.log(`[extract-colors] OpenBrand success: brand="${brandResult.brand_name}" colors=${palette.length} logos=${logos.length}`);
+
+          // Save to workspace in background if IDs provided
+          if (userId && workspaceId) {
+            saveBrandToWorkspace(brandResult, userId, workspaceId).catch(() => {});
+          }
+
+          return NextResponse.json(brandResult);
+        }
       }
-      
-      // Fallback: Try less strict validation for ANY hex color found
-      const anyHexColors = html.match(/#[a-fA-F0-9]{6}\b/g) || [];
-      const fallbackColors = anyHexColors
-        .map(c => normalizeColor(c))
-        .filter((c): c is string => c !== null && isUsableColor(c))
-        .filter((c, i, arr) => arr.indexOf(c) === i) // Unique
-        .slice(0, 6);
-      
-      if (fallbackColors.length > 0) {
-        console.log(`[extract-colors] Using fallback colors: ${fallbackColors.join(', ')}`);
-        return NextResponse.json({
-          success: true,
-          primaryColor: fallbackColors[0],
-          palette: fallbackColors,
-          source: 'fallback-any-hex'
-        });
-      }
-      
-      // Last resort: return a default color
-      console.log(`[extract-colors] No colors found, returning default`);
-      return NextResponse.json({
-        success: false,
-        message: 'Could not extract brand color from website. Try selecting manually.',
-        primaryColor: null,
-        palette: [],
-        source: 'not-found'
-      });
-      
-    } catch (fetchError) {
-      console.error('Page fetch failed:', fetchError);
-      return NextResponse.json({
-        success: false,
-        message: 'Could not access website. Make sure the URL is correct and accessible.',
-        primaryColor: null,
-        palette: [],
-        source: 'fetch-error'
-      });
+
+      console.log('[extract-colors] openbrand returned no useful data, falling back to CSS extraction');
+    } catch (openBrandError) {
+      console.warn('[extract-colors] openbrand failed:', openBrandError instanceof Error ? openBrandError.message : openBrandError);
     }
-    
+
+    // FALLBACK: Manual CSS/HTML extraction
+    return await extractViaCSS(normalizedUrl);
+
   } catch (error) {
-    console.error('Color extraction error:', error);
+    console.error('[extract-colors] Error:', error);
     return NextResponse.json(
-      { 
-        error: 'Failed to extract colors',
+      {
+        success: false,
+        brand_name: null,
         primaryColor: null,
+        secondaryColor: null,
         palette: [],
-        source: 'error'
+        logos: [],
+        backdrop_images: [],
+        source: 'error',
+        error: error instanceof Error ? error.message : 'Unknown error',
       },
       { status: 500 }
     );
   }
 }
 
-// Normalize color to hex format
+// ---------------------------------------------------------------------------
+// Fallback: Manual CSS/HTML scraping
+// ---------------------------------------------------------------------------
+
+async function extractViaCSS(normalizedUrl: string): Promise<NextResponse> {
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+    const pageResponse = await fetch(normalizedUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.5',
+      },
+      redirect: 'follow',
+    });
+
+    clearTimeout(timeoutId);
+
+    if (!pageResponse.ok) {
+      throw new Error(`HTTP ${pageResponse.status}`);
+    }
+
+    const html = await pageResponse.text();
+    const extractedColors: { color: string; priority: number; source: string }[] = [];
+
+    const addColor = (color: string, priority: number, source: string) => {
+      const normalized = normalizeColor(color);
+      if (normalized && isValidBrandColor(normalized)) {
+        extractedColors.push({ color: normalized, priority, source });
+      }
+    };
+
+    // Brand name
+    let brandName: string | null = null;
+    const ogSiteName = html.match(/<meta[^>]*property=["']og:site_name["'][^>]*content=["']([^"']+)["']/i);
+    if (ogSiteName) {
+      brandName = ogSiteName[1];
+    } else {
+      const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+      if (titleMatch) {
+        brandName = titleMatch[1].split(/\s*[|\-–—]\s*/)[0].trim() || null;
+      }
+    }
+
+    // Logos
+    const logos: Array<{ url: string; type: string }> = [];
+    const faviconMatches = html.matchAll(/<link[^>]*rel=["'](?:icon|shortcut icon)["'][^>]*href=["']([^"']+)["'][^>]*>/gi);
+    for (const m of faviconMatches) {
+      logos.push({ url: resolveUrl(m[1], normalizedUrl), type: 'favicon' });
+    }
+    const appleIcon = html.match(/<link[^>]*rel=["']apple-touch-icon["'][^>]*href=["']([^"']+)["']/i);
+    if (appleIcon) {
+      logos.push({ url: resolveUrl(appleIcon[1], normalizedUrl), type: 'apple-touch-icon' });
+    }
+
+    // Backdrop images
+    const backdrops: string[] = [];
+    const ogImage = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i);
+    if (ogImage) {
+      backdrops.push(resolveUrl(ogImage[1], normalizedUrl));
+    }
+
+    // theme-color meta tag
+    const themeColor = html.match(/<meta[^>]*name=["']theme-color["'][^>]*content=["']([^"']+)["']/i)
+      || html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*name=["']theme-color["']/i);
+    if (themeColor) addColor(themeColor[1], 100, 'theme-color');
+
+    // msapplication-TileColor
+    const tileColor = html.match(/<meta[^>]*name=["']msapplication-TileColor["'][^>]*content=["']([^"']+)["']/i);
+    if (tileColor) addColor(tileColor[1], 90, 'tile-color');
+
+    // CSS custom properties
+    const cssVarPatterns = [
+      /--(?:primary|brand|main|accent|theme|highlight)(?:-color)?:\s*([#][a-fA-F0-9]{3,6})/gi,
+      /--(?:color-)?(?:primary|brand|accent|theme)(?:-\d+)?:\s*([#][a-fA-F0-9]{3,6})/gi,
+    ];
+    cssVarPatterns.forEach((pattern) => {
+      for (const match of html.matchAll(pattern)) {
+        addColor(match[1], 80, 'css-variable');
+      }
+    });
+
+    // Frequent hex colors
+    const allHex = html.match(/#[a-fA-F0-9]{6}\b/g) || [];
+    const colorCounts: Record<string, number> = {};
+    for (const color of allHex) {
+      const normalized = normalizeColor(color);
+      if (normalized && isValidBrandColor(normalized)) {
+        colorCounts[normalized] = (colorCounts[normalized] || 0) + 1;
+      }
+    }
+    Object.entries(colorCounts)
+      .filter(([, count]) => count >= 3)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .forEach(([color, count], index) => {
+        addColor(color, 40 - index, `frequent-${count}x`);
+      });
+
+    // Sort, deduplicate
+    const sortedColors = extractedColors
+      .sort((a, b) => b.priority - a.priority)
+      .reduce((acc: string[], item) => {
+        if (!acc.includes(item.color)) acc.push(item.color);
+        return acc;
+      }, [])
+      .slice(0, 6);
+
+    const palette = deduplicateColors(sortedColors);
+
+    console.log(`[extract-colors] CSS fallback: brand="${brandName}" colors=${palette.length} logos=${logos.length}`);
+
+    return NextResponse.json({
+      success: palette.length > 0,
+      brand_name: brandName,
+      primaryColor: palette[0] || null,
+      secondaryColor: palette[1] || null,
+      palette,
+      logos,
+      backdrop_images: backdrops,
+      source: palette.length > 0 ? 'css' : 'none',
+    });
+  } catch (fetchError) {
+    console.error('[extract-colors] CSS fallback failed:', fetchError);
+    return NextResponse.json({
+      success: false,
+      brand_name: null,
+      primaryColor: null,
+      secondaryColor: null,
+      palette: [],
+      logos: [],
+      backdrop_images: [],
+      source: 'fetch-error',
+      message: 'Could not access website. Make sure the URL is correct and accessible.',
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function resolveUrl(href: string, base: string): string {
+  if (href.startsWith('http://') || href.startsWith('https://')) return href;
+  if (href.startsWith('//')) return 'https:' + href;
+  try {
+    return new URL(href, base).href;
+  } catch {
+    return href;
+  }
+}
+
 function normalizeColor(color: string): string | null {
   if (!color) return null;
-  
-  let trimmed = color.trim().toLowerCase();
-  
-  // Already hex
-  if (/^#[a-f0-9]{6}$/i.test(trimmed)) {
-    return trimmed.toUpperCase();
-  }
-  
-  // Short hex (#fff -> #FFFFFF)
+  const trimmed = color.trim().toLowerCase();
+
+  if (/^#[a-f0-9]{6}$/i.test(trimmed)) return trimmed.toUpperCase();
+
   if (/^#[a-f0-9]{3}$/i.test(trimmed)) {
     return `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`.toUpperCase();
   }
-  
-  // RGB/RGBA
+
   const rgbMatch = trimmed.match(/rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
   if (rgbMatch) {
     const r = parseInt(rgbMatch[1]).toString(16).padStart(2, '0');
@@ -232,46 +291,80 @@ function normalizeColor(color: string): string | null {
     const b = parseInt(rgbMatch[3]).toString(16).padStart(2, '0');
     return `#${r}${g}${b}`.toUpperCase();
   }
-  
+
   return null;
 }
 
-// Check if a color is suitable as a brand color (not too dark, not too light, not grayscale)
 function isValidBrandColor(hex: string): boolean {
   if (!hex || !hex.startsWith('#') || hex.length !== 7) return false;
-  
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
-  
-  // Calculate luminance
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b);
-  
-  // Skip VERY dark colors (near black) - more permissive threshold
+  const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
   if (luminance < 20) return false;
-  
-  // Skip VERY light colors (near white) - more permissive threshold
   if (luminance > 250) return false;
-  
-  // Skip pure grayscale colors (where r, g, b are very similar)
-  // More permissive: allow slight color variations
   const maxDiff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
   if (maxDiff < 10) return false;
-  
   return true;
 }
 
-// Less strict validation for fallback colors
-function isUsableColor(hex: string): boolean {
-  if (!hex || !hex.startsWith('#') || hex.length !== 7) return false;
-  
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  
-  // Only skip pure black and pure white
-  if (r === 0 && g === 0 && b === 0) return false;
-  if (r === 255 && g === 255 && b === 255) return false;
-  
-  return true;
+function deduplicateColors(colors: string[], maxCount = 6): string[] {
+  const palette: string[] = [];
+  const seen: { r: number; g: number; b: number }[] = [];
+
+  for (const hex of colors) {
+    if (!hex || !hex.startsWith('#') || hex.length !== 7) continue;
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const isSimilar = seen.some(
+      (s) => Math.sqrt((r - s.r) ** 2 + (g - s.g) ** 2 + (b - s.b) ** 2) < 50
+    );
+    if (!isSimilar) {
+      palette.push(hex);
+      seen.push({ r, g, b });
+      if (palette.length >= maxCount) break;
+    }
+  }
+  return palette;
+}
+
+// ---------------------------------------------------------------------------
+// Save brand data to workspace (fire-and-forget)
+// ---------------------------------------------------------------------------
+
+async function saveBrandToWorkspace(
+  result: { primaryColor: string | null; secondaryColor: string | null; palette: string[]; logos: any[]; backdrop_images: string[]; brand_name: string | null; source: string },
+  userId: string,
+  workspaceId: string
+) {
+  try {
+    const { createClient } = await import('@supabase/supabase-js');
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    await supabase
+      .from('workspaces')
+      .update({
+        color: result.primaryColor,
+        brand_name: result.brand_name,
+        brand_data: {
+          primaryColor: result.primaryColor,
+          secondaryColor: result.secondaryColor,
+          palette: result.palette,
+          logos: result.logos,
+          backdrop_images: result.backdrop_images,
+          source: result.source,
+          extracted_at: new Date().toISOString(),
+        },
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', workspaceId)
+      .eq('owner_id', userId);
+
+    console.log(`[extract-colors] Saved brand data to workspace ${workspaceId}`);
+  } catch (err) {
+    console.warn('[extract-colors] Failed to save brand data:', err);
+  }
 }

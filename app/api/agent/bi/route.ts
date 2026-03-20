@@ -704,30 +704,50 @@ async function callGeminiDirectly(
     parts,
   });
 
-  // Call Gemini API
+  // Call Gemini API with retry for 429 errors
   const endpoint = getGeminiEndpoint('gemini-2.0-flash');
-
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: getHeaders(),
-    body: JSON.stringify({
-      contents,
-      systemInstruction: {
-        parts: [{ text: BI_SYSTEM_PROMPT }]
-      },
-      generationConfig: {
-        maxOutputTokens: 8192,
-        temperature: 0.7,
-      },
-    }),
+  const requestBody = JSON.stringify({
+    contents,
+    systemInstruction: {
+      parts: [{ text: BI_SYSTEM_PROMPT }]
+    },
+    generationConfig: {
+      maxOutputTokens: 8192,
+      temperature: 0.7,
+    },
   });
 
-  const data: GeminiResponseData = await response.json();
+  let response: Response | null = null;
+  let data: GeminiResponseData | null = null;
+  const MAX_RETRIES = 3;
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: requestBody,
+    });
+
+    data = await response.json() as GeminiResponseData;
+
+    if (response.ok) break;
+
+    // Retry on 429 (rate limit) or 503 (unavailable)
+    if ((response.status === 429 || response.status === 503) && attempt < MAX_RETRIES) {
+      const delay = Math.pow(2, attempt) * 1000 + Math.random() * 1000;
+      console.warn(`Gemini API ${response.status}, retrying in ${delay}ms (attempt ${attempt + 1}/${MAX_RETRIES})`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      continue;
+    }
+
+    break;
+  }
+
   const latency = Date.now() - startTime;
 
-  if (!response.ok) {
+  if (!response?.ok || !data) {
     console.error('Vertex AI Error:', data);
-    const errorMsg = data.error?.message || 'AI generation failed';
+    const errorMsg = data?.error?.message || 'AI generation failed';
     return NextResponse.json(
       { error: errorMsg },
       { status: 500 }

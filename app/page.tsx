@@ -28,7 +28,7 @@ export default function Home() {
     initRef.current = true;
 
     let isMounted = true;
-    
+
     // Force ready state after timeout (prevents infinite loading)
     const forceReadyTimeout = setTimeout(() => {
       if (isMounted && !isReady) {
@@ -47,22 +47,42 @@ export default function Home() {
       // If user is authenticated, check onboarding status from Supabase
       if (user && isAuthenticated) {
         try {
-          const userProfile = await DatabaseService.getUser(user.id);
-          
-          if (isMounted) {
-            if (userProfile?.onboarding_completed === true) {
-              console.log('✅ User has completed onboarding (from Supabase)');
+          // If local store already says onboarding is complete, trust it
+          // This prevents race conditions where Supabase hasn't updated yet
+          if (isOnboardingComplete || currentStep === 'completed') {
+            console.log('✅ User has completed onboarding (from local store)');
+            // Still verify with Supabase in background to stay in sync
+            DatabaseService.getUser(user.id).then(profile => {
+              if (profile && !profile.onboarding_completed) {
+                // Local says complete but Supabase doesn't - fix Supabase
+                console.log('ℹ️ Syncing onboarding status to Supabase...');
+                DatabaseService.completeOnboarding(user.id);
+              }
+            }).catch(() => {});
+
+            if (isMounted) {
               completeOnboarding();
               setStep('completed');
-            } else {
-              console.log('ℹ️ User has NOT completed onboarding');
-              if (currentStep === 'completed') {
-                setStep('welcome');
+            }
+          } else {
+            // Local store doesn't think onboarding is complete - check Supabase
+            const userProfile = await DatabaseService.getUser(user.id);
+
+            if (isMounted) {
+              if (userProfile?.onboarding_completed === true) {
+                console.log('✅ User has completed onboarding (from Supabase)');
+                completeOnboarding();
+                setStep('completed');
+              } else {
+                console.log('ℹ️ User has NOT completed onboarding');
+                // Only reset if user hasn't started onboarding at all
+                // Don't reset mid-flow steps (e.g., profile, workspace, etc.)
               }
             }
           }
         } catch (error) {
           console.error('Error checking onboarding status:', error);
+          // On error, trust local store state - don't reset
         }
       }
 

@@ -18,26 +18,17 @@ import {
   Chip,
   Spinner
 } from '@heroui/react';
-import { 
-  Plug, 
-  CheckCircle2, 
-  XCircle, 
+import {
+  Plug,
+  CheckCircle2,
+  XCircle,
   ChevronDown,
-  Mail,
-  HardDrive,
-  FileSpreadsheet,
-  FileText,
-  Calendar,
   ExternalLink,
   RefreshCw
 } from 'lucide-react';
-import { createClient } from '@supabase/supabase-js';
+import Image from 'next/image';
 import { useAuthStore } from '@/lib/store';
-
-// Supabase client
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
+import { getSupabaseClient } from '@/lib/supabase-client';
 
 // Connector definitions
 export interface Connector {
@@ -49,12 +40,12 @@ export interface Connector {
   scopes: string[];
 }
 
-// Available Google Workspace connectors
+// Available Google Workspace connectors with brand logos
 export const GOOGLE_CONNECTORS: Connector[] = [
   {
     id: 'google_gmail',
     name: 'Gmail',
-    icon: <Mail className="w-4 h-4" />,
+    icon: <Image src="/svg/gmail.svg" alt="Gmail" width={18} height={18} className="w-[18px] h-[18px]" />,
     service: 'gmail',
     description: 'Access and analyze emails',
     scopes: [
@@ -65,7 +56,7 @@ export const GOOGLE_CONNECTORS: Connector[] = [
   {
     id: 'google_drive',
     name: 'Google Drive',
-    icon: <HardDrive className="w-4 h-4" />,
+    icon: <Image src="/svg/gdrive.svg" alt="Google Drive" width={18} height={18} className="w-[18px] h-[18px]" />,
     service: 'drive',
     description: 'Access files and documents',
     scopes: [
@@ -76,7 +67,7 @@ export const GOOGLE_CONNECTORS: Connector[] = [
   {
     id: 'google_sheets',
     name: 'Google Sheets',
-    icon: <FileSpreadsheet className="w-4 h-4" />,
+    icon: <Image src="/svg/gsheets.svg" alt="Google Sheets" width={18} height={18} className="w-[18px] h-[18px]" />,
     service: 'sheets',
     description: 'Access spreadsheet data',
     scopes: [
@@ -86,7 +77,7 @@ export const GOOGLE_CONNECTORS: Connector[] = [
   {
     id: 'google_docs',
     name: 'Google Docs',
-    icon: <FileText className="w-4 h-4" />,
+    icon: <Image src="/svg/gdocs.svg" alt="Google Docs" width={18} height={18} className="w-[18px] h-[18px]" />,
     service: 'docs',
     description: 'Access document content',
     scopes: [
@@ -96,7 +87,7 @@ export const GOOGLE_CONNECTORS: Connector[] = [
   {
     id: 'google_calendar',
     name: 'Google Calendar',
-    icon: <Calendar className="w-4 h-4" />,
+    icon: <Image src="/svg/gcalender.svg" alt="Google Calendar" width={18} height={18} className="w-[18px] h-[18px]" />,
     service: 'calendar',
     description: 'Access calendar events',
     scopes: [
@@ -125,7 +116,7 @@ export function ConnectorDropdown({ agentType = 'bi', onConnectionChange }: Conn
   const [isLoading, setIsLoading] = useState(true);
   const [isConnecting, setIsConnecting] = useState<string | null>(null);
 
-  // Fetch connection status from Supabase
+  // Fetch connection status from Supabase (using authenticated client)
   const fetchConnectionStatus = useCallback(async () => {
     if (!user?.id) {
       setIsLoading(false);
@@ -133,6 +124,7 @@ export function ConnectorDropdown({ agentType = 'bi', onConnectionChange }: Conn
     }
 
     try {
+      const supabase = getSupabaseClient() as any;
       const { data, error } = await supabase
         .from('user_integrations')
         .select('integration_type, status, updated_at')
@@ -145,9 +137,10 @@ export function ConnectorDropdown({ agentType = 'bi', onConnectionChange }: Conn
         return;
       }
 
+      const rows = (data || []) as Array<{ integration_type: string; status: string; updated_at: string }>;
       const status: ConnectionStatus = {};
       GOOGLE_CONNECTORS.forEach(connector => {
-        const integration = data?.find(d => d.integration_type === connector.id);
+        const integration = rows.find(d => d.integration_type === connector.id);
         status[connector.id] = {
           connected: integration?.status === 'connected',
           lastSync: integration?.updated_at,
@@ -172,9 +165,13 @@ export function ConnectorDropdown({ agentType = 'bi', onConnectionChange }: Conn
 
   useEffect(() => {
     fetchConnectionStatus();
+
+    // Refresh connector status periodically (every 30 seconds)
+    const interval = setInterval(fetchConnectionStatus, 30000);
+    return () => clearInterval(interval);
   }, [fetchConnectionStatus]);
 
-  // Listen for OAuth callback completion
+  // Listen for OAuth callback completion (both storage events and focus)
   useEffect(() => {
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === 'oauth_completed') {
@@ -183,8 +180,17 @@ export function ConnectorDropdown({ agentType = 'bi', onConnectionChange }: Conn
       }
     };
 
+    // Also refresh when window regains focus (user returns from OAuth flow)
+    const handleFocus = () => {
+      fetchConnectionStatus();
+    };
+
     window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('focus', handleFocus);
+    };
   }, [fetchConnectionStatus]);
 
   // Initiate OAuth connection
@@ -249,6 +255,7 @@ export function ConnectorDropdown({ agentType = 'bi', onConnectionChange }: Conn
     if (!user?.id) return;
 
     try {
+      const supabase = getSupabaseClient() as any;
       const { error } = await supabase
         .from('user_integrations')
         .update({ status: 'disconnected', access_token: null, refresh_token: null })
@@ -406,14 +413,16 @@ export function useConnectorStatus() {
       }
 
       try {
+        const supabase = getSupabaseClient() as any;
         const { data, error } = await supabase
           .from('user_integrations')
           .select('integration_type, status')
           .eq('user_id', user.id);
 
         if (!error && data) {
+          const rows = (data || []) as Array<{ integration_type: string; status: string }>;
           const status: ConnectionStatus = {};
-          data.forEach(d => {
+          rows.forEach(d => {
             status[d.integration_type] = {
               connected: d.status === 'connected',
             };

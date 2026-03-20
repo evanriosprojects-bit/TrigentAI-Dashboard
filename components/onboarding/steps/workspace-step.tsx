@@ -39,10 +39,7 @@ export function WorkspaceStep() {
     ind.label.toLowerCase().includes(industrySearch.toLowerCase())
   );
 
-  // SUPABASE EDGE FUNCTION URL - Primary source for color extraction
-  const EDGE_FUNCTION_URL = 'https://emiezzncbvmjiyadogng.supabase.co/functions/v1/extract-site-colors';
-
-  // Extract brand colors from website URL - Edge Function first, then API fallback
+  // Extract brand colors from website URL using openbrand (self-hosted, server-side)
   const extractThemeFromUrl = useCallback(async () => {
     const siteUrl = workspace?.siteUrl;
     if (!siteUrl) {
@@ -54,61 +51,23 @@ export function WorkspaceStep() {
     setThemeError(null);
 
     try {
-      // PRIMARY: Try Supabase Edge Function first (more powerful)
-      console.log('[workspace-step] Trying edge function first...');
-      
-      const edgeResponse = await fetch(EDGE_FUNCTION_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''}`,
-        },
-        body: JSON.stringify({ url: siteUrl }),
-      });
+      // Use our Next.js API route which runs openbrand server-side
+      console.log('[workspace-step] Extracting brand assets via openbrand...');
 
-      if (edgeResponse.ok) {
-        const edgeData = await edgeResponse.json();
-        console.log('[workspace-step] Edge function response:', edgeData);
-
-        if (edgeData.success && edgeData.palette && edgeData.palette.length > 0) {
-          const primaryColor = edgeData.palette[0];
-          const secondaryColor = edgeData.palette[1] || edgeData.palette[0];
-          
-          // Save both colors
-          setWorkspace({ 
-            brandColor: primaryColor,
-            secondaryColor: secondaryColor,
-            extractedPalette: edgeData.palette,
-          });
-          setCustomHexInput(primaryColor);
-          setSecondaryHexInput(secondaryColor);
-          setExtractedPalette(edgeData.palette);
-          setShowCustomColor(true);
-          setThemeError(null);
-          setIsExtractingTheme(false);
-          return;
-        }
-      }
-
-      // FALLBACK: Try our Next.js API if edge function fails
-      console.log('[workspace-step] Edge function failed, trying API fallback...');
-      
       const response = await fetch('/api/extract-colors', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: siteUrl }),
       });
 
       const data = await response.json();
-      console.log('[workspace-step] API response:', data);
+      console.log('[workspace-step] Brand extraction response:', data);
 
       if (data.success && data.palette && data.palette.length > 0) {
         const primaryColor = data.palette[0];
         const secondaryColor = data.palette[1] || data.palette[0];
-        
-        setWorkspace({ 
+
+        setWorkspace({
           brandColor: primaryColor,
           secondaryColor: secondaryColor,
           extractedPalette: data.palette,
@@ -125,7 +84,7 @@ export function WorkspaceStep() {
         setThemeError(null);
       } else {
         // Last resort: Try favicon extraction
-        console.log('[workspace-step] No colors from APIs, trying favicon...');
+        console.log('[workspace-step] No colors from API, trying favicon...');
         await extractFromFavicon(siteUrl);
       }
     } catch (error) {

@@ -8,7 +8,9 @@ Multi-Tenant Architecture:
 - Agent uses user's specific tokens to access their Google Workspace data
 """
 
+import asyncio
 import json
+import logging
 import os
 import yaml
 from pathlib import Path
@@ -17,6 +19,8 @@ from typing import Optional, Dict, Any, List
 # Google ADK imports
 from google import genai
 from google.genai import types
+
+logger = logging.getLogger("bi-agent")
 
 # Import custom tools
 from tools.document_tool import DocumentTool
@@ -35,6 +39,13 @@ load_dotenv()
 
 # Maximum number of conversation turns to keep per session
 MAX_SESSION_TURNS = 20
+# Maximum number of concurrent sessions in memory
+MAX_SESSIONS = 500
+# Session TTL in seconds (1 hour)
+SESSION_TTL = 3600
+# Maximum retries for Gemini API calls (429 / RESOURCE_EXHAUSTED)
+MAX_GEMINI_RETRIES = 3
+GEMINI_BASE_RETRY_DELAY = 2.0  # seconds
 
 
 class BIAgent:
@@ -81,6 +92,10 @@ class BIAgent:
 
         # Session storage: session_key -> conversation history
         self.sessions: Dict[str, List[types.Content]] = {}
+        # Track last access time for TTL eviction
+        self._session_last_access: Dict[str, float] = {}
+        import time
+        self._time = time
 
         # Token refresher for expired tokens
         self.token_refresher = TokenRefresher(
@@ -177,14 +192,29 @@ class BIAgent:
         """
         Get or create conversation history for a session.
 
+        Implements LRU eviction and TTL expiration to prevent memory leaks.
+
         Args:
             session_key: The session identifier (typically workspace_id/session_id).
 
         Returns:
             List of conversation history for this session.
         """
+        now = self._time.time()
+
+        # Evict expired sessions periodically (every 50 accesses or when near limit)
+        if len(self.sessions) > MAX_SESSIONS * 0.8:
+            self._evict_expired_sessions(now)
+
+        # Evict oldest sessions if still over limit (LRU)
+        if len(self.sessions) >= MAX_SESSIONS and session_key not in self.sessions:
+            self._evict_lru_sessions()
+
         if session_key not in self.sessions:
             self.sessions[session_key] = []
+
+        # Update last access time
+        self._session_last_access[session_key] = now
         return self.sessions[session_key]
 
     def _trim_session(self, session_key: str) -> None:
@@ -192,6 +222,33 @@ class BIAgent:
         history = self.sessions.get(session_key)
         if history and len(history) > MAX_SESSION_TURNS:
             self.sessions[session_key] = history[-MAX_SESSION_TURNS:]
+
+    def _evict_expired_sessions(self, now: float) -> None:
+        """Remove sessions that have exceeded the TTL."""
+        expired = [
+            key for key, last_access in self._session_last_access.items()
+            if now - last_access > SESSION_TTL
+        ]
+        for key in expired:
+            self.sessions.pop(key, None)
+            self._session_last_access.pop(key, None)
+        if expired:
+            logger.info("Evicted %d expired sessions", len(expired))
+
+    def _evict_lru_sessions(self) -> None:
+        """Remove least recently used sessions to stay under MAX_SESSIONS."""
+        if len(self.sessions) < MAX_SESSIONS:
+            return
+
+        # Sort by last access time, evict oldest 10%
+        sorted_keys = sorted(
+            self._session_last_access.items(), key=lambda x: x[1]
+        )
+        evict_count = max(1, len(sorted_keys) // 10)
+        for key, _ in sorted_keys[:evict_count]:
+            self.sessions.pop(key, None)
+            self._session_last_access.pop(key, None)
+        logger.info("LRU evicted %d sessions", evict_count)
 
     def _get_tool_declarations(
         self, tools: List[Any]
@@ -260,12 +317,12 @@ class BIAgent:
         user_content = types.Content(role="user", parts=content_parts)
         conversation_history.append(user_content)
 
-        # Create the chat with tools
+        # Create the chat with tools (with retry for 429 RESOURCE_EXHAUSTED)
         model_config = self.config.get("model", {})
         model_name = model_config.get("name", "gemini-2.0-flash")
 
-        response = await self.client.aio.models.generate_content(
-            model=model_name,
+        response = await self._call_gemini_with_retry(
+            model_name=model_name,
             contents=conversation_history,
             config=types.GenerateContentConfig(
                 system_instruction=self.system_prompt,
@@ -292,6 +349,48 @@ class BIAgent:
 
         return result
 
+    async def _call_gemini_with_retry(
+        self,
+        model_name: str,
+        contents: List[types.Content],
+        config: types.GenerateContentConfig,
+    ) -> types.GenerateContentResponse:
+        """Call Gemini API with exponential backoff for 429/RESOURCE_EXHAUSTED errors."""
+        import random
+
+        last_error = None
+        for attempt in range(MAX_GEMINI_RETRIES + 1):
+            try:
+                response = await self.client.aio.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=config,
+                )
+                return response
+            except Exception as e:
+                error_str = str(e)
+                last_error = e
+
+                # Check if this is a retryable error (429, RESOURCE_EXHAUSTED, or transient)
+                is_retryable = any(
+                    keyword in error_str
+                    for keyword in ["429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE", "DEADLINE_EXCEEDED"]
+                )
+
+                if is_retryable and attempt < MAX_GEMINI_RETRIES:
+                    delay = GEMINI_BASE_RETRY_DELAY * (2 ** attempt) + random.uniform(0, 1)
+                    logger.warning(
+                        "Gemini API error (attempt %d/%d), retrying in %.1fs: %s",
+                        attempt + 1, MAX_GEMINI_RETRIES, delay, error_str[:200],
+                    )
+                    await asyncio.sleep(delay)
+                else:
+                    logger.error("Gemini API error (non-retryable or retries exhausted): %s", error_str[:500])
+                    raise
+
+        # Should not reach here, but just in case
+        raise last_error  # type: ignore[misc]
+
     async def _refresh_expired_tokens(self, user_context: UserContext) -> None:
         """Refresh any expired OAuth tokens for the user."""
         for service, credential in list(user_context.credentials.items()):
@@ -302,8 +401,9 @@ class BIAgent:
                     )
                     if new_credential:
                         user_context.credentials[service] = new_credential
+                        logger.info("Refreshed token for %s", service)
                 except Exception as e:
-                    print(f"Failed to refresh token for {service}: {e}")
+                    logger.warning("Failed to refresh token for %s: %s", service, e)
 
     async def _process_file(self, file_path: str, tools: List[Any]) -> Optional[str]:
         """Process an uploaded file and extract its content."""
@@ -379,12 +479,12 @@ class BIAgent:
                             )
                         )
 
-                        # Get the model's final response
+                        # Get the model's final response (with retry)
                         model_config = self.config.get("model", {})
                         model_name = model_config.get("name", "gemini-2.0-flash")
 
-                        final_response = await self.client.aio.models.generate_content(
-                            model=model_name,
+                        final_response = await self._call_gemini_with_retry(
+                            model_name=model_name,
                             contents=conversation_history,
                             config=types.GenerateContentConfig(
                                 system_instruction=self.system_prompt,
@@ -420,8 +520,9 @@ class BIAgent:
         Args:
             session_key: The session identifier to clear.
         """
-        if session_key in self.sessions:
-            del self.sessions[session_key]
+        self.sessions.pop(session_key, None)
+        self._session_last_access.pop(session_key, None)
+        logger.info("Cleared session: %s", session_key)
 
     # Keep backward compatibility
     def clear_user_session(self, user_id: str):
