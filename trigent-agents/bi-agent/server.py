@@ -9,12 +9,12 @@ This server:
 4. Returns responses to the frontend
 """
 
+import logging
 import os
-import asyncio
 from typing import Dict, Any, Optional, List
-from datetime import datetime
+from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -26,11 +26,22 @@ load_dotenv()
 from agent import BIAgent
 from auth.user_context import UserContext, UserCredentials
 
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    datefmt="%Y-%m-%dT%H:%M:%S%z",
+)
+logger = logging.getLogger("bi-agent-server")
+
+# Maximum allowed request body size (bytes)
+MAX_MESSAGE_SIZE = 50 * 1024  # 50 KB
+
 # Initialize FastAPI app
 app = FastAPI(
     title="TrigentAI BI Agent API",
     description="Business Intelligence Agent powered by Google ADK",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 # CORS middleware for Next.js frontend
@@ -40,7 +51,7 @@ app.add_middleware(
         "http://localhost:3000",
         "http://localhost:3002",
         "https://trigentai.com",
-        os.getenv("FRONTEND_URL", "http://localhost:3000")
+        os.getenv("FRONTEND_URL", "http://localhost:3000"),
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -51,7 +62,10 @@ app.add_middleware(
 agent = BIAgent()
 
 
-# Request/Response models
+# ---------------------------------------------------------------------------
+# Request / Response models
+# ---------------------------------------------------------------------------
+
 class CredentialModel(BaseModel):
     service: str
     access_token: str
@@ -93,61 +107,71 @@ class HealthResponse(BaseModel):
 
 
 # Server start time for uptime calculation
-server_start_time = datetime.utcnow()
+server_start_time = datetime.now(timezone.utc)
 
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
 
 def convert_user_context(model: Optional[UserContextModel]) -> Optional[UserContext]:
     """Convert Pydantic model to UserContext."""
     if not model:
         return None
-    
+
     credentials = {}
     for service, cred in model.credentials.items():
         token_expiry = None
         if cred.token_expiry:
             try:
-                token_expiry = datetime.fromisoformat(cred.token_expiry.replace("Z", "+00:00"))
+                token_expiry = datetime.fromisoformat(
+                    cred.token_expiry.replace("Z", "+00:00")
+                )
             except ValueError:
                 pass
-        
+
         credentials[service] = UserCredentials(
             service=cred.service,
             access_token=cred.access_token,
             refresh_token=cred.refresh_token,
             token_expiry=token_expiry,
-            scopes=cred.scopes
+            scopes=cred.scopes,
         )
-    
+
     return UserContext(
         user_id=model.user_id,
         workspace_id=model.workspace_id,
         email=model.email,
         display_name=model.display_name,
-        credentials=credentials
+        credentials=credentials,
     )
 
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
 
 @app.get("/", response_model=HealthResponse)
 async def root():
     """Health check endpoint."""
-    uptime = (datetime.utcnow() - server_start_time).total_seconds()
+    uptime = (datetime.now(timezone.utc) - server_start_time).total_seconds()
     return HealthResponse(
         status="healthy",
         agent="bi",
         version="1.0.0",
-        uptime_seconds=uptime
+        uptime_seconds=uptime,
     )
 
 
 @app.get("/health", response_model=HealthResponse)
 async def health_check():
     """Health check endpoint."""
-    uptime = (datetime.utcnow() - server_start_time).total_seconds()
+    uptime = (datetime.now(timezone.utc) - server_start_time).total_seconds()
     return HealthResponse(
         status="healthy",
         agent="bi",
         version="1.0.0",
-        uptime_seconds=uptime
+        uptime_seconds=uptime,
     )
 
 
@@ -155,31 +179,54 @@ async def health_check():
 async def query_agent(request: QueryRequest):
     """
     Process a query with the BI Agent.
-    
+
     This endpoint:
     1. Accepts the user's message
     2. Uses user-specific OAuth tokens for Google Workspace
     3. Returns the agent's response with any visualizations
     """
-    start_time = datetime.utcnow()
-    
+    start_time = datetime.now(timezone.utc)
+
+    # Validate message size
+    if len(request.message.encode("utf-8")) > MAX_MESSAGE_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Message exceeds maximum size of {MAX_MESSAGE_SIZE // 1024}KB",
+        )
+
+    # Determine session ID
+    user_context = convert_user_context(request.user_context)
+    session_id = request.session_id or (
+        user_context.user_id if user_context else "anonymous"
+    )
+
+    logger.info(
+        "query session=%s user=%s message_len=%d files=%d",
+        session_id,
+        user_context.user_id if user_context else "anonymous",
+        len(request.message),
+        len(request.files),
+    )
+
     try:
-        # Convert user context
-        user_context = convert_user_context(request.user_context)
-        
-        # Generate session ID if not provided
-        session_id = request.session_id or (user_context.user_id if user_context else "anonymous")
-        
-        # Process the query
+        # Files list is for metadata/logging; content is embedded in the message text
         result = await agent.query(
             user_message=request.message,
             user_context=user_context,
-            files=request.files if request.files else None
+            files=request.files if request.files else None,
         )
-        
-        # Calculate processing time
-        processing_time = int((datetime.utcnow() - start_time).total_seconds() * 1000)
-        
+
+        processing_time = int(
+            (datetime.now(timezone.utc) - start_time).total_seconds() * 1000
+        )
+
+        logger.info(
+            "query complete session=%s processing_time_ms=%d viz_count=%d",
+            session_id,
+            processing_time,
+            len(result.get("visualizations", [])),
+        )
+
         return QueryResponse(
             success=True,
             text=result.get("text", ""),
@@ -187,71 +234,39 @@ async def query_agent(request: QueryRequest):
             data=result.get("data"),
             tool_calls=result.get("tool_calls", []),
             session_id=session_id,
-            processing_time_ms=processing_time
+            processing_time_ms=processing_time,
         )
-        
+
     except Exception as e:
-        print(f"Error processing query: {e}")
+        logger.error("query failed session=%s error=%s", session_id, e, exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/clear-session/{user_id}")
-async def clear_session(user_id: str):
-    """Clear conversation history for a user."""
-    agent.clear_user_session(user_id)
-    return {"success": True, "message": f"Session cleared for user {user_id}"}
+@app.post("/clear-session/{session_key}")
+async def clear_session(session_key: str):
+    """Clear conversation history for a session."""
+    logger.info("clear_session session=%s", session_key)
+    agent.clear_session(session_key)
+    return {"success": True, "message": f"Session cleared for {session_key}"}
 
 
 @app.get("/services/{user_id}")
 async def get_connected_services(user_id: str):
     """Get list of services a user has connected."""
-    # This would typically query Supabase, but for now return empty
     return {"user_id": user_id, "services": []}
-
-
-# For Vertex AI Agent Engine deployment
-class VertexAIHandler:
-    """Handler for Vertex AI Agent Engine deployment."""
-    
-    def __init__(self, agent: BIAgent):
-        self.agent = agent
-    
-    async def handle_request(self, request: Dict[str, Any]) -> Dict[str, Any]:
-        """Handle a request from Vertex AI Agent Engine."""
-        message = request.get("message", "")
-        user_context_data = request.get("user_context")
-        files = request.get("files", [])
-        
-        # Convert user context
-        user_context = None
-        if user_context_data:
-            user_context = UserContext.from_dict(user_context_data)
-        
-        # Process query
-        result = await self.agent.query(
-            user_message=message,
-            user_context=user_context,
-            files=files
-        )
-        
-        return result
-
-
-# Create Vertex AI handler
-vertex_handler = VertexAIHandler(agent)
 
 
 if __name__ == "__main__":
     import uvicorn
-    
+
     port = int(os.getenv("PORT", "8000"))
     host = os.getenv("HOST", "0.0.0.0")
-    
-    print(f"🚀 Starting TrigentAI BI Agent Server on {host}:{port}")
-    
+
+    logger.info("Starting TrigentAI BI Agent Server on %s:%d", host, port)
+
     uvicorn.run(
         "server:app",
         host=host,
         port=port,
-        reload=os.getenv("DEBUG", "false").lower() == "true"
+        reload=os.getenv("DEBUG", "false").lower() == "true",
     )

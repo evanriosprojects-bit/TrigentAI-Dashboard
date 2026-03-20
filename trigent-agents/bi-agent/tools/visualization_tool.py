@@ -1,124 +1,125 @@
 """
 Visualization Tool for BI Agent
-Creates interactive charts, graphs, and dashboards
+Creates Recharts-compatible chart data, metrics, tables, and dashboards.
 """
 
-import os
 import json
-from typing import Dict, Any, List, Optional, Union
-from datetime import datetime
+from typing import Dict, Any, List, Optional
 
 from google.genai import types
 
 
+# Default color palette
+DEFAULT_COLORS = [
+    "#E93841",  # Red (primary)
+    "#3B82F6",  # Blue
+    "#10B981",  # Emerald
+    "#F59E0B",  # Amber
+    "#8B5CF6",  # Purple
+    "#EC4899",  # Pink
+    "#6366F1",  # Indigo
+    "#14B8A6",  # Teal
+]
+
+
 class VisualizationTool:
     """
-    Tool for creating data visualizations.
-    
-    Capabilities:
-    - Bar charts, line charts, pie charts
-    - Scatter plots, histograms
-    - Heatmaps, treemaps
-    - Interactive dashboards
-    - Export to various formats
+    Tool for creating data visualizations in Recharts-compatible format.
+
+    Outputs structured JSON that the Next.js frontend renders
+    directly with Recharts components (BarChart, LineChart, PieChart, etc.).
     """
-    
+
     def __init__(self):
-        self.output_dir = os.getenv("VISUALIZATION_OUTPUT_DIR", "./visualizations")
         self.chart_counter = 0
-    
+
     def get_declarations(self) -> List[types.FunctionDeclaration]:
         """Return function declarations for this tool."""
         return [
             types.FunctionDeclaration(
                 name="create_chart",
-                description="Create a data visualization chart",
+                description="Create a data visualization chart (bar, line, pie, area, radar, scatter)",
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
                         "chart_type": types.Schema(
                             type=types.Type.STRING,
-                            enum=["bar", "line", "pie", "scatter", "histogram", "heatmap", "treemap", "area", "donut"],
-                            description="Type of chart to create"
+                            enum=["bar", "line", "pie", "area", "radar", "scatter"],
+                            description="Type of chart to create",
                         ),
                         "data": types.Schema(
                             type=types.Type.OBJECT,
-                            description="Data for the chart (x values, y values, labels, etc.)"
+                            description="Data for the chart. Should contain 'x'/'labels' for categories and 'y'/'values' for numeric values. For multi-series, include named keys.",
                         ),
                         "title": types.Schema(
                             type=types.Type.STRING,
-                            description="Chart title"
+                            description="Chart title",
                         ),
                         "x_label": types.Schema(
                             type=types.Type.STRING,
-                            description="Label for x-axis"
+                            description="Label for x-axis",
                         ),
                         "y_label": types.Schema(
                             type=types.Type.STRING,
-                            description="Label for y-axis"
+                            description="Label for y-axis",
                         ),
                         "colors": types.Schema(
                             type=types.Type.ARRAY,
                             items=types.Schema(type=types.Type.STRING),
-                            description="Custom colors for the chart"
+                            description="Custom hex colors for the chart series",
                         ),
                     },
-                    required=["chart_type", "data"]
-                )
+                    required=["chart_type", "data"],
+                ),
             ),
             types.FunctionDeclaration(
                 name="create_dashboard",
-                description="Create a dashboard with multiple visualizations",
+                description="Create a dashboard with multiple visualizations (charts, metrics, tables)",
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
                         "title": types.Schema(
                             type=types.Type.STRING,
-                            description="Dashboard title"
+                            description="Dashboard title",
                         ),
                         "charts": types.Schema(
                             type=types.Type.ARRAY,
-                            description="Array of chart configurations"
-                        ),
-                        "layout": types.Schema(
-                            type=types.Type.STRING,
-                            enum=["grid", "rows", "columns"],
-                            description="Dashboard layout type"
+                            description="Array of chart/metric/table configurations",
                         ),
                     },
-                    required=["title", "charts"]
-                )
+                    required=["title", "charts"],
+                ),
             ),
             types.FunctionDeclaration(
                 name="create_kpi_card",
-                description="Create a KPI (Key Performance Indicator) card",
+                description="Create a KPI (Key Performance Indicator) metric card",
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
                         "title": types.Schema(
                             type=types.Type.STRING,
-                            description="KPI title"
+                            description="KPI title / label",
                         ),
                         "value": types.Schema(
                             type=types.Type.STRING,
-                            description="KPI value"
+                            description="Formatted KPI value (e.g. '$1.2M')",
                         ),
                         "change": types.Schema(
-                            type=types.Type.NUMBER,
-                            description="Percentage change (positive or negative)"
+                            type=types.Type.STRING,
+                            description="Change description (e.g. '+12.5%')",
                         ),
                         "trend": types.Schema(
                             type=types.Type.STRING,
-                            enum=["up", "down", "stable"],
-                            description="Trend direction"
+                            enum=["up", "down", "neutral"],
+                            description="Trend direction",
                         ),
-                        "icon": types.Schema(
+                        "period": types.Schema(
                             type=types.Type.STRING,
-                            description="Icon name for the KPI"
+                            description="Comparison period (e.g. 'vs last quarter')",
                         ),
                     },
-                    required=["title", "value"]
-                )
+                    required=["title", "value"],
+                ),
             ),
             types.FunctionDeclaration(
                 name="create_table",
@@ -128,24 +129,20 @@ class VisualizationTool:
                     properties={
                         "title": types.Schema(
                             type=types.Type.STRING,
-                            description="Table title"
+                            description="Table title",
                         ),
                         "headers": types.Schema(
                             type=types.Type.ARRAY,
                             items=types.Schema(type=types.Type.STRING),
-                            description="Table column headers"
+                            description="Column headers",
                         ),
                         "rows": types.Schema(
                             type=types.Type.ARRAY,
-                            description="Table data rows"
-                        ),
-                        "sortable": types.Schema(
-                            type=types.Type.BOOLEAN,
-                            description="Whether columns are sortable"
+                            description="Table data rows (each row is an array of cell values)",
                         ),
                     },
-                    required=["headers", "rows"]
-                )
+                    required=["headers", "rows"],
+                ),
             ),
             types.FunctionDeclaration(
                 name="suggest_visualization",
@@ -155,30 +152,33 @@ class VisualizationTool:
                     properties={
                         "data_description": types.Schema(
                             type=types.Type.STRING,
-                            description="Description of the data to visualize"
+                            description="Description of the data to visualize",
                         ),
                         "data_types": types.Schema(
                             type=types.Type.ARRAY,
                             items=types.Schema(type=types.Type.STRING),
-                            description="Types of data columns (categorical, numeric, temporal, etc.)"
+                            description="Types of data columns (categorical, numeric, temporal, etc.)",
                         ),
                         "purpose": types.Schema(
                             type=types.Type.STRING,
-                            description="Purpose of the visualization (comparison, trend, distribution, etc.)"
+                            description="Purpose of the visualization (comparison, trend, distribution, etc.)",
                         ),
                     },
-                    required=["data_description"]
-                )
+                    required=["data_description"],
+                ),
             ),
         ]
-    
+
     def has_function(self, name: str) -> bool:
         """Check if this tool has a function with the given name."""
         return name in [
-            "create_chart", "create_dashboard", "create_kpi_card",
-            "create_table", "suggest_visualization"
+            "create_chart",
+            "create_dashboard",
+            "create_kpi_card",
+            "create_table",
+            "suggest_visualization",
         ]
-    
+
     async def execute(self, function_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         """Execute a tool function."""
         try:
@@ -196,7 +196,11 @@ class VisualizationTool:
                 return {"error": f"Unknown function: {function_name}"}
         except Exception as e:
             return {"error": str(e)}
-    
+
+    # ------------------------------------------------------------------
+    # Chart
+    # ------------------------------------------------------------------
+
     async def create_chart(
         self,
         chart_type: str,
@@ -204,354 +208,248 @@ class VisualizationTool:
         title: Optional[str] = None,
         x_label: Optional[str] = None,
         y_label: Optional[str] = None,
-        colors: Optional[List[str]] = None
+        colors: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """
-        Create a chart visualization.
-        
-        Returns Plotly chart configuration that can be rendered client-side.
+        Create a Recharts-compatible chart payload.
+
+        The ``data`` dict coming from the LLM can have several shapes:
+        - ``{"x": [...], "y": [...]}``  (single series)
+        - ``{"labels": [...], "values": [...]}``  (single series, alternate keys)
+        - ``{"x": [...], "series": {"Revenue": [...], "Cost": [...]}}``  (multi-series)
+        - ``{"items": [{"name": "...", "value": ...}, ...]}``  (pre-shaped)
+
+        All are normalised into a flat list of dicts that Recharts expects:
+        ``[{"name": "Q1", "value": 100, "revenue": 100, "cost": 50}, ...]``
         """
         self.chart_counter += 1
-        chart_id = f"chart_{self.chart_counter}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
-        
-        # Default color palette (TrigentAI brand colors)
-        default_colors = [
-            "#9CF35B",  # Trigent Green
-            "#25C6F7",  # Cyan
-            "#E93841",  # Red
-            "#A855F7",  # Purple
-            "#F59E0B",  # Orange
-            "#10B981",  # Emerald
-            "#EC4899",  # Pink
-            "#6366F1",  # Indigo
-        ]
-        
-        chart_colors = colors or default_colors
-        
-        # Build Plotly configuration based on chart type
-        plotly_config = self._build_plotly_config(
-            chart_type, data, title, x_label, y_label, chart_colors
-        )
-        
-        return {
-            "visualization": {
-                "id": chart_id,
-                "type": chart_type,
+        chart_colors = colors or DEFAULT_COLORS
+
+        recharts_data = self._normalize_data(data)
+
+        visualization = {
+            "type": "chart",
+            "config": {
+                "chartType": chart_type,
                 "title": title or f"{chart_type.title()} Chart",
-                "config": plotly_config,
-                "created_at": datetime.now().isoformat()
-            }
-        }
-    
-    def _build_plotly_config(
-        self,
-        chart_type: str,
-        data: Dict[str, Any],
-        title: Optional[str],
-        x_label: Optional[str],
-        y_label: Optional[str],
-        colors: List[str]
-    ) -> Dict[str, Any]:
-        """Build Plotly chart configuration."""
-        
-        # Extract common data
-        x = data.get("x", data.get("labels", []))
-        y = data.get("y", data.get("values", []))
-        
-        # Base layout
-        layout = {
-            "title": {"text": title, "font": {"color": "#FFFFFF"}},
-            "paper_bgcolor": "rgba(0,0,0,0)",
-            "plot_bgcolor": "rgba(0,0,0,0)",
-            "font": {"color": "#9CA3AF"},
-            "xaxis": {
-                "title": x_label,
-                "gridcolor": "rgba(156, 163, 175, 0.1)",
-                "zerolinecolor": "rgba(156, 163, 175, 0.2)"
+                "xAxisLabel": x_label or "",
+                "yAxisLabel": y_label or "",
+                "colors": chart_colors,
             },
-            "yaxis": {
-                "title": y_label,
-                "gridcolor": "rgba(156, 163, 175, 0.1)",
-                "zerolinecolor": "rgba(156, 163, 175, 0.2)"
-            },
-            "showlegend": True,
-            "legend": {"font": {"color": "#9CA3AF"}}
+            "data": recharts_data,
         }
-        
-        # Build traces based on chart type
-        if chart_type == "bar":
-            traces = [{
-                "type": "bar",
-                "x": x,
-                "y": y,
-                "marker": {"color": colors[0]}
-            }]
-        
-        elif chart_type == "line":
-            traces = [{
-                "type": "scatter",
-                "mode": "lines+markers",
-                "x": x,
-                "y": y,
-                "line": {"color": colors[0], "width": 2},
-                "marker": {"size": 6}
-            }]
-        
-        elif chart_type == "area":
-            traces = [{
-                "type": "scatter",
-                "mode": "lines",
-                "x": x,
-                "y": y,
-                "fill": "tozeroy",
-                "line": {"color": colors[0]},
-                "fillcolor": f"rgba(156, 243, 91, 0.3)"
-            }]
-        
-        elif chart_type in ["pie", "donut"]:
-            traces = [{
-                "type": "pie",
-                "labels": x,
-                "values": y,
-                "marker": {"colors": colors[:len(x)]},
-                "hole": 0.4 if chart_type == "donut" else 0
-            }]
-            # Remove axis for pie charts
-            layout.pop("xaxis", None)
-            layout.pop("yaxis", None)
-        
-        elif chart_type == "scatter":
-            traces = [{
-                "type": "scatter",
-                "mode": "markers",
-                "x": x,
-                "y": y,
-                "marker": {
-                    "color": colors[0],
-                    "size": 10,
-                    "opacity": 0.7
-                }
-            }]
-        
-        elif chart_type == "histogram":
-            traces = [{
-                "type": "histogram",
-                "x": y,  # histogram uses single dimension
-                "marker": {"color": colors[0]}
-            }]
-        
-        elif chart_type == "heatmap":
-            z = data.get("z", [[]])
-            traces = [{
-                "type": "heatmap",
-                "x": x,
-                "y": data.get("y_categories", []),
-                "z": z,
-                "colorscale": [
-                    [0, "#1a1a1a"],
-                    [0.5, "#9CF35B"],
-                    [1, "#25C6F7"]
-                ]
-            }]
-        
-        elif chart_type == "treemap":
-            traces = [{
-                "type": "treemap",
-                "labels": x,
-                "parents": data.get("parents", [""] * len(x)),
-                "values": y,
-                "marker": {"colors": colors}
-            }]
-        
-        else:
-            # Default to bar chart
-            traces = [{
-                "type": "bar",
-                "x": x,
-                "y": y,
-                "marker": {"color": colors[0]}
-            }]
-        
-        return {
-            "data": traces,
-            "layout": layout
-        }
-    
-    async def create_dashboard(
-        self,
-        title: str,
-        charts: List[Dict[str, Any]],
-        layout: str = "grid"
-    ) -> Dict[str, Any]:
-        """Create a dashboard with multiple visualizations."""
-        dashboard_id = f"dashboard_{datetime.now().strftime('%Y%m%d%H%M%S')}"
-        
-        # Process each chart
-        processed_charts = []
-        for i, chart_config in enumerate(charts):
-            chart_result = await self.create_chart(**chart_config)
-            if "visualization" in chart_result:
-                processed_charts.append(chart_result["visualization"])
-        
-        return {
-            "visualization": {
-                "id": dashboard_id,
-                "type": "dashboard",
-                "title": title,
-                "layout": layout,
-                "charts": processed_charts,
-                "created_at": datetime.now().isoformat()
-            }
-        }
-    
+
+        return {"visualization": visualization}
+
+    def _normalize_data(self, data: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """
+        Convert various data shapes into the flat-dict list Recharts needs.
+
+        Each entry must have at least ``name`` (category label) and ``value``.
+        Additional numeric keys are preserved for multi-series rendering.
+        """
+        # Already pre-shaped as a list of dicts
+        if "items" in data and isinstance(data["items"], list):
+            rows = data["items"]
+            # Ensure every row has a "name" key
+            for row in rows:
+                if "name" not in row:
+                    row["name"] = str(row.get("label", ""))
+            return rows
+
+        labels = data.get("x") or data.get("labels") or []
+        values = data.get("y") or data.get("values") or []
+        series: Dict[str, list] = data.get("series", {})
+
+        # If labels is empty but we have series data, generate indices
+        if not labels and (values or series):
+            length = len(values) if values else (len(next(iter(series.values()))) if series else 0)
+            labels = [str(i + 1) for i in range(length)]
+
+        result: List[Dict[str, Any]] = []
+        for i, label in enumerate(labels):
+            row: Dict[str, Any] = {"name": str(label)}
+
+            # Single-series value
+            if i < len(values):
+                row["value"] = values[i]
+
+            # Multi-series values
+            for series_name, series_values in series.items():
+                key = series_name.lower().replace(" ", "_")
+                if i < len(series_values):
+                    row[key] = series_values[i]
+
+            # If we only have multi-series but no single "value", pick the first series as value
+            if "value" not in row and series:
+                first_key = list(series.keys())[0].lower().replace(" ", "_")
+                row["value"] = row.get(first_key, 0)
+
+            result.append(row)
+
+        return result
+
+    # ------------------------------------------------------------------
+    # KPI / Metric
+    # ------------------------------------------------------------------
+
     async def create_kpi_card(
         self,
         title: str,
         value: str,
-        change: Optional[float] = None,
+        change: Optional[str] = None,
         trend: Optional[str] = None,
-        icon: Optional[str] = None
+        period: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Create a KPI card visualization."""
-        kpi_id = f"kpi_{datetime.now().strftime('%Y%m%d%H%M%S')}"
-        
-        # Determine trend color
-        trend_color = "#9CF35B" if trend == "up" else "#E93841" if trend == "down" else "#9CA3AF"
-        
-        return {
-            "visualization": {
-                "id": kpi_id,
-                "type": "kpi",
-                "title": title,
+        """Create a KPI metric card in the frontend-expected format."""
+        visualization = {
+            "type": "metric",
+            "data": {
+                "label": title,
                 "value": value,
-                "change": change,
-                "trend": trend,
-                "trend_color": trend_color,
-                "icon": icon,
-                "created_at": datetime.now().isoformat()
-            }
+                "change": change or "",
+                "trend": trend or "neutral",
+                "period": period or "",
+            },
         }
-    
+        return {"visualization": visualization}
+
+    # ------------------------------------------------------------------
+    # Table
+    # ------------------------------------------------------------------
+
     async def create_table(
         self,
         headers: List[str],
         rows: List[List[Any]],
         title: Optional[str] = None,
-        sortable: bool = True
     ) -> Dict[str, Any]:
-        """Create a data table visualization."""
-        table_id = f"table_{datetime.now().strftime('%Y%m%d%H%M%S')}"
-        
-        return {
-            "visualization": {
-                "id": table_id,
-                "type": "table",
-                "title": title,
+        """Create a data table in the frontend-expected format."""
+        # Coerce every cell to a string for safe serialisation
+        safe_rows = [
+            [str(cell) for cell in row]
+            for row in rows
+        ]
+
+        visualization = {
+            "type": "table",
+            "data": {
+                "title": title or "Data Table",
                 "headers": headers,
-                "rows": rows,
-                "sortable": sortable,
-                "row_count": len(rows),
-                "created_at": datetime.now().isoformat()
-            }
+                "rows": safe_rows,
+            },
         }
-    
+        return {"visualization": visualization}
+
+    # ------------------------------------------------------------------
+    # Dashboard (composite)
+    # ------------------------------------------------------------------
+
+    async def create_dashboard(
+        self,
+        title: str,
+        charts: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """
+        Create a dashboard containing multiple sections.
+
+        Each entry in ``charts`` should be a dict that can be dispatched to
+        create_chart, create_kpi_card, or create_table depending on its keys.
+        """
+        sections: List[Dict[str, Any]] = []
+
+        for chart_config in charts:
+            section_type = chart_config.get("type", chart_config.get("chart_type"))
+
+            if section_type in ("metric", "kpi"):
+                result = await self.create_kpi_card(
+                    title=chart_config.get("title", ""),
+                    value=chart_config.get("value", ""),
+                    change=chart_config.get("change"),
+                    trend=chart_config.get("trend"),
+                    period=chart_config.get("period"),
+                )
+            elif section_type == "table":
+                result = await self.create_table(
+                    headers=chart_config.get("headers", []),
+                    rows=chart_config.get("rows", []),
+                    title=chart_config.get("title"),
+                )
+            else:
+                # Treat as chart
+                result = await self.create_chart(
+                    chart_type=section_type or "bar",
+                    data=chart_config.get("data", {}),
+                    title=chart_config.get("title"),
+                    x_label=chart_config.get("x_label"),
+                    y_label=chart_config.get("y_label"),
+                    colors=chart_config.get("colors"),
+                )
+
+            if "visualization" in result:
+                sections.append(result["visualization"])
+
+        visualization = {
+            "type": "dashboard",
+            "data": {
+                "title": title,
+                "sections": sections,
+            },
+        }
+        return {"visualization": visualization}
+
+    # ------------------------------------------------------------------
+    # Suggestion helper
+    # ------------------------------------------------------------------
+
     async def suggest_visualization(
         self,
         data_description: str,
         data_types: Optional[List[str]] = None,
-        purpose: Optional[str] = None
+        purpose: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Suggest the best visualization type for given data."""
-        
-        suggestions = []
-        
-        # Analyze purpose
-        purpose = (purpose or "").lower()
-        data_desc = data_description.lower()
-        
-        if "comparison" in purpose or "compare" in data_desc:
-            suggestions.append({
-                "type": "bar",
-                "reason": "Bar charts are excellent for comparing values across categories",
-                "confidence": 0.9
-            })
-            suggestions.append({
-                "type": "table",
-                "reason": "Tables allow precise comparison of values",
-                "confidence": 0.7
-            })
-        
-        if "trend" in purpose or "time" in data_desc or "over time" in data_desc:
-            suggestions.append({
-                "type": "line",
-                "reason": "Line charts are ideal for showing trends over time",
-                "confidence": 0.95
-            })
-            suggestions.append({
-                "type": "area",
-                "reason": "Area charts emphasize the magnitude of change over time",
-                "confidence": 0.8
-            })
-        
-        if "distribution" in purpose or "spread" in data_desc:
-            suggestions.append({
-                "type": "histogram",
-                "reason": "Histograms show the distribution of values",
-                "confidence": 0.9
-            })
-            suggestions.append({
-                "type": "scatter",
-                "reason": "Scatter plots can reveal distribution patterns",
-                "confidence": 0.7
-            })
-        
-        if "proportion" in purpose or "percentage" in data_desc or "share" in data_desc:
-            suggestions.append({
-                "type": "pie",
-                "reason": "Pie charts are good for showing proportions of a whole",
-                "confidence": 0.85
-            })
-            suggestions.append({
-                "type": "donut",
-                "reason": "Donut charts are a modern alternative to pie charts",
-                "confidence": 0.8
-            })
-        
-        if "correlation" in purpose or "relationship" in data_desc:
-            suggestions.append({
-                "type": "scatter",
-                "reason": "Scatter plots reveal correlations between variables",
-                "confidence": 0.9
-            })
-            suggestions.append({
-                "type": "heatmap",
-                "reason": "Heatmaps can show correlation matrices",
-                "confidence": 0.75
-            })
-        
-        if "hierarchy" in purpose or "breakdown" in data_desc:
-            suggestions.append({
-                "type": "treemap",
-                "reason": "Treemaps are excellent for hierarchical data",
-                "confidence": 0.85
-            })
-        
-        # Default suggestions if none matched
+        suggestions: List[Dict[str, Any]] = []
+
+        purpose_lower = (purpose or "").lower()
+        desc_lower = data_description.lower()
+
+        if "comparison" in purpose_lower or "compare" in desc_lower:
+            suggestions.append({"type": "bar", "reason": "Bar charts are excellent for comparing values across categories", "confidence": 0.9})
+            suggestions.append({"type": "table", "reason": "Tables allow precise comparison of values", "confidence": 0.7})
+
+        if "trend" in purpose_lower or "time" in desc_lower or "over time" in desc_lower:
+            suggestions.append({"type": "line", "reason": "Line charts are ideal for showing trends over time", "confidence": 0.95})
+            suggestions.append({"type": "area", "reason": "Area charts emphasize the magnitude of change over time", "confidence": 0.8})
+
+        if "distribution" in purpose_lower or "spread" in desc_lower:
+            suggestions.append({"type": "bar", "reason": "Bar charts can show distributions across buckets", "confidence": 0.85})
+            suggestions.append({"type": "scatter", "reason": "Scatter plots can reveal distribution patterns", "confidence": 0.7})
+
+        if "proportion" in purpose_lower or "percentage" in desc_lower or "share" in desc_lower:
+            suggestions.append({"type": "pie", "reason": "Pie charts show proportions of a whole", "confidence": 0.85})
+
+        if "correlation" in purpose_lower or "relationship" in desc_lower:
+            suggestions.append({"type": "scatter", "reason": "Scatter plots reveal correlations between variables", "confidence": 0.9})
+
+        if "performance" in purpose_lower or "multi" in desc_lower:
+            suggestions.append({"type": "radar", "reason": "Radar charts compare multiple dimensions at once", "confidence": 0.8})
+
+        # Default suggestions
         if not suggestions:
             suggestions = [
                 {"type": "bar", "reason": "Bar charts are versatile and easy to understand", "confidence": 0.7},
                 {"type": "line", "reason": "Line charts work well for most numeric data", "confidence": 0.6},
                 {"type": "table", "reason": "Tables provide a detailed view of the data", "confidence": 0.5},
             ]
-        
-        # Sort by confidence
-        suggestions.sort(key=lambda x: x["confidence"], reverse=True)
-        
+
+        suggestions.sort(key=lambda s: s["confidence"], reverse=True)
+
         return {
             "data": {
                 "data_description": data_description,
-                "purpose": purpose,
+                "purpose": purpose_lower,
                 "suggestions": suggestions,
-                "recommended": suggestions[0]["type"] if suggestions else "bar"
+                "recommended": suggestions[0]["type"] if suggestions else "bar",
             }
         }

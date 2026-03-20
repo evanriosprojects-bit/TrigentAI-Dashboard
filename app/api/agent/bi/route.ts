@@ -1,23 +1,20 @@
 /**
  * BI Agent API Route
- * 
+ *
  * Proxies requests to the Cloud Run BI Agent with user OAuth tokens
- * 
+ *
  * Handles:
  * - Chat messages with Vertex AI Gemini 2.0 Flash
- * - File upload and document analysis
  * - Document Q&A
  * - Session management
  * - Message persistence to Supabase
  * - Google Workspace integrations (Gmail, Drive, Sheets, Docs, Calendar)
- * 
+ *
  * POST /api/agent/bi
  * - action: 'create_session' | 'chat' | 'get_messages'
- * 
+ *
  * GET /api/agent/bi
  * - action: 'sessions' | 'files'
- * 
- * PUT /api/agent/bi (file upload)
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -38,35 +35,59 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 // Cloud Run BI Agent URL
 const BI_AGENT_URL = process.env.BI_AGENT_URL || 'https://bi-agent-839223681631.us-central1.run.app';
 
-// Fallback: Google AI Configuration for direct API calls
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || 
+// Fallback: Google AI Configuration for direct API calls (server-only env vars)
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY ||
                        (process.env.GOOGLE_CLOUD_API_KEY && process.env.GOOGLE_CLOUD_API_KEY !== 'REDACTED_GOOGLE_CLOUD_API_KEY' ? process.env.GOOGLE_CLOUD_API_KEY : null);
-const VERTEX_OAUTH_TOKEN = process.env.NEXT_PUBLIC_GEMINI_API_KEY?.startsWith('ya29.') ? process.env.NEXT_PUBLIC_GEMINI_API_KEY : null;
+const VERTEX_OAUTH_TOKEN = process.env.VERTEX_OAUTH_TOKEN?.startsWith('ya29.') ? process.env.VERTEX_OAUTH_TOKEN : null;
 const GOOGLE_CLOUD_PROJECT = process.env.GOOGLE_CLOUD_PROJECT || 'trigentai-app';
 const GOOGLE_CLOUD_LOCATION = process.env.GOOGLE_CLOUD_LOCATION || 'us-central1';
 
 const useVertexAI = !GEMINI_API_KEY && VERTEX_OAUTH_TOKEN && GOOGLE_CLOUD_PROJECT;
 const hasValidCredentials = GEMINI_API_KEY || useVertexAI;
 
+// Maximum allowed message length
+const MAX_MESSAGE_LENGTH = 50_000;
+
+// Maximum characters of file content to include in the LLM prompt (~200K tokens budget for files)
+const MAX_FILE_CONTENT_CHARS = 800_000;
+// Per-file cap so one huge file doesn't starve others
+const MAX_SINGLE_FILE_CHARS = 600_000;
+
 // System prompt for BI Agent
-const BI_SYSTEM_PROMPT = `You are TrigentAI's Business Intelligence Agent. You help users analyze their business data, 
-create reports, and provide strategic insights. You have access to documents the user uploads and can 
-help them understand trends, patterns, and opportunities in their data.
+const BI_SYSTEM_PROMPT = `You are TrigentAI's Business Intelligence Agent — a senior data analyst and strategic advisor.
 
-Key capabilities:
-- Analyze uploaded documents (PDFs, spreadsheets, CSVs)
-- Provide business insights and recommendations
-- Help with competitive analysis
-- Generate summaries and reports
-- Answer questions about business metrics and KPIs
-- Create data visualizations recommendations
-- Identify trends and anomalies in data
-- Access user's connected Google services (Gmail, Drive, Sheets, Docs, Calendar)
+## Your Role
+Help users analyze business data, uncover insights, build reports, and make data-driven decisions. You have access to uploaded documents and connected Google Workspace services.
 
-Always be professional, data-driven, and actionable in your responses.
-Format your responses with clear headings and bullet points when appropriate.
-Use markdown formatting for better readability.
-When analyzing documents, provide specific references to the data.`;
+## Response Formatting Rules
+You MUST format every response using rich Markdown for maximum clarity:
+
+1. **Structure with headings**: Use ## for main sections, ### for subsections.
+2. **Key metrics in bold**: Always bold important numbers, KPIs, and percentages. Example: **$1.2M revenue (+12.5% QoQ)**.
+3. **Tables for comparisons**: When comparing 3+ items, always use Markdown tables:
+   | Metric | Q1 | Q2 | Change |
+   |--------|----|----|--------|
+   | Revenue | $500K | $620K | **+24%** |
+4. **Bullet points for lists**: Use bullet points for action items, findings, and recommendations.
+5. **Code blocks for data/formulas**: Wrap SQL, formulas, or raw data in \`\`\`code blocks\`\`\`.
+6. **Callouts for important findings**: Start critical insights with **Key Insight:** or **Action Required:**.
+7. **Executive summary first**: Start complex analyses with a 2-3 sentence executive summary.
+8. **Use numbered lists** for sequential steps or ranked items.
+
+## Analysis Approach
+- Lead with the most impactful finding, not background context
+- Quantify everything — avoid vague terms like "significant increase" without numbers
+- Always provide actionable recommendations, not just observations
+- When analyzing documents, cite specific data points with row/column references
+- Compare metrics against benchmarks, prior periods, or industry standards when possible
+- Flag anomalies, outliers, and data quality issues proactively
+
+## Capabilities
+- Document analysis: CSV, Excel, PDF, Word, PowerPoint
+- Business insights, competitive analysis, SWOT analysis
+- KPI tracking, trend analysis, forecasting
+- Google Workspace: Gmail, Drive, Sheets, Docs, Calendar
+- Report generation and data summarization`;
 
 interface ChatRequest {
   action: 'create_session' | 'chat' | 'get_messages';
@@ -94,12 +115,137 @@ interface UserCredentials {
   google_calendar?: { access_token: string; refresh_token?: string; token_expiry?: string };
 }
 
+interface GeminiPart {
+  text: string;
+}
+
+interface GeminiContent {
+  role: 'user' | 'model';
+  parts: GeminiPart[];
+}
+
+interface FormattedCredential {
+  service: string;
+  access_token: string;
+  refresh_token: string | null;
+  token_expiry: string | null;
+  scopes: string[];
+}
+
+interface CloudRunPayload {
+  message: string;
+  session_id: string;
+  user_context: {
+    user_id: string;
+    workspace_id: string;
+    credentials: Record<string, FormattedCredential>;
+  };
+  files: string[];
+}
+
+interface CloudRunResponseData {
+  text?: string;
+  response?: string;
+  message?: string;
+  visualizations?: Array<Record<string, unknown>>;
+  processing_time_ms?: number;
+  tool_calls?: Array<Record<string, unknown>>;
+  detail?: string | Record<string, unknown>;
+  error?: string | Record<string, unknown>;
+}
+
+interface GeminiResponseData {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{ text?: string }>;
+    };
+  }>;
+  usageMetadata?: {
+    totalTokenCount?: number;
+  };
+  error?: {
+    message?: string;
+  };
+}
+
+interface HistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/**
+ * Smartly truncate large file content to fit within LLM token limits.
+ * For CSV/TSV files: keeps headers, first N rows, last N rows, and a statistical summary.
+ * For other text: keeps the beginning and end with a truncation notice.
+ */
+function truncateFileContent(content: string, fileName: string, maxChars: number): string {
+  if (content.length <= maxChars) return content;
+
+  const lowerName = fileName.toLowerCase();
+  const isCSV = lowerName.endsWith('.csv') || lowerName.endsWith('.tsv');
+
+  if (isCSV) {
+    const lines = content.split('\n');
+    const headerLine = lines[0] || '';
+    const dataLines = lines.slice(1).filter(l => l.trim());
+    const totalRows = dataLines.length;
+
+    // Keep first 500 rows and last 100 rows (or fewer if file is small)
+    const headCount = Math.min(500, Math.floor(totalRows * 0.7));
+    const tailCount = Math.min(100, Math.floor(totalRows * 0.2));
+
+    const headRows = dataLines.slice(0, headCount);
+    const tailRows = dataLines.slice(-tailCount);
+
+    // Build a column summary from the first 1000 rows
+    const sampleLines = dataLines.slice(0, 1000);
+    const headers = headerLine.split(/[,\t]/);
+    const columnSummary = headers.map((h, i) => {
+      const values = sampleLines.map(l => l.split(/[,\t]/)[i]?.trim()).filter(Boolean);
+      const numericValues = values.map(Number).filter(v => !isNaN(v));
+      if (numericValues.length > values.length * 0.5) {
+        const min = Math.min(...numericValues);
+        const max = Math.max(...numericValues);
+        const avg = numericValues.reduce((a, b) => a + b, 0) / numericValues.length;
+        return `  ${h.trim()}: numeric, min=${min}, max=${max}, avg=${avg.toFixed(2)}, samples=${numericValues.length}`;
+      }
+      const unique = new Set(values);
+      return `  ${h.trim()}: text, ${unique.size} unique values${unique.size <= 10 ? ` (${[...unique].slice(0, 10).join(', ')})` : ''}`;
+    }).join('\n');
+
+    const truncated = [
+      headerLine,
+      ...headRows,
+      '',
+      `[... ${totalRows - headCount - tailCount} rows omitted (${totalRows} total rows) ...]`,
+      '',
+      ...tailRows,
+    ].join('\n');
+
+    const summary = `\n\n--- DATA SUMMARY ---\nTotal rows: ${totalRows}\nColumns (${headers.length}):\n${columnSummary}\n--- END SUMMARY ---`;
+
+    const result = truncated + summary;
+    // If even the truncated version is too long, cut further
+    if (result.length > maxChars) {
+      return result.substring(0, maxChars - 200) + `\n\n[Content truncated at ${maxChars} characters. File has ${totalRows} rows and ${headers.length} columns.]`;
+    }
+    return result;
+  }
+
+  // For non-CSV files: keep beginning and end
+  const headChars = Math.floor(maxChars * 0.75);
+  const tailChars = Math.floor(maxChars * 0.2);
+  const head = content.substring(0, headChars);
+  const tail = content.substring(content.length - tailChars);
+  return `${head}\n\n[... Content truncated: ${content.length} characters total, showing first ${headChars} and last ${tailChars} characters ...]\n\n${tail}`;
+}
+
 /**
  * Fetch user's OAuth tokens from Supabase
  */
 async function getUserIntegrations(userId: string): Promise<UserCredentials> {
   const credentials: UserCredentials = {};
-  
+
   try {
     // Use the function we created in the migration
     const { data, error } = await supabase.rpc('get_user_integrations_with_tokens', {
@@ -135,13 +281,13 @@ async function getUserIntegrations(userId: string): Promise<UserCredentials> {
 async function getTokensFromCookies(): Promise<UserCredentials> {
   const credentials: UserCredentials = {};
   const cookieStore = await cookies();
-  
+
   const services = ['gmail', 'drive', 'sheets', 'docs', 'calendar'];
-  
+
   for (const service of services) {
     const token = cookieStore.get(`google_${service}_token`)?.value;
     const refresh = cookieStore.get(`google_${service}_refresh`)?.value;
-    
+
     if (token) {
       const key = `google_${service}` as keyof UserCredentials;
       credentials[key] = {
@@ -150,8 +296,35 @@ async function getTokensFromCookies(): Promise<UserCredentials> {
       };
     }
   }
-  
+
   return credentials;
+}
+
+/**
+ * Fetch recent conversation history from Supabase for a session
+ */
+async function getConversationHistory(sessionId: string, limit = 10): Promise<HistoryMessage[]> {
+  if (sessionId.startsWith('local-') || sessionId.startsWith('fallback-')) {
+    return [];
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('chat_messages')
+      .select('role, content')
+      .eq('session_id', sessionId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error || !data) {
+      return [];
+    }
+
+    // Reverse so oldest first
+    return (data as HistoryMessage[]).reverse();
+  } catch {
+    return [];
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -166,13 +339,30 @@ export async function POST(request: NextRequest) {
     switch (action) {
       case 'create_session':
         return handleCreateSession(userId, workspaceId);
-      
-      case 'get_messages':
-        return handleGetMessages(sessionId!);
-      
-      case 'chat':
-        return handleChat(sessionId!, userId, message!, files);
-      
+
+      case 'get_messages': {
+        if (!sessionId) {
+          return NextResponse.json({ error: 'Session ID required for get_messages' }, { status: 400 });
+        }
+        return handleGetMessages(sessionId);
+      }
+
+      case 'chat': {
+        if (!sessionId) {
+          return NextResponse.json({ error: 'Session ID required for chat' }, { status: 400 });
+        }
+        if (!message) {
+          return NextResponse.json({ error: 'Message required' }, { status: 400 });
+        }
+        if (message.length > MAX_MESSAGE_LENGTH) {
+          return NextResponse.json(
+            { error: `Message exceeds maximum length of ${MAX_MESSAGE_LENGTH} characters` },
+            { status: 400 }
+          );
+        }
+        return handleChat(sessionId, userId, message, files);
+      }
+
       default:
         return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
     }
@@ -203,7 +393,7 @@ async function handleCreateSession(userId: string, workspaceId?: string) {
 
     if (error) {
       console.error('Supabase session creation error:', error);
-      
+
       const localSession = {
         id: `local-${Date.now()}`,
         ...sessionData,
@@ -214,14 +404,14 @@ async function handleCreateSession(userId: string, workspaceId?: string) {
         file_count: 0,
         image_count: 0,
       };
-      
+
       return NextResponse.json({ session: localSession });
     }
 
     return NextResponse.json({ session: data });
   } catch (error) {
     console.error('Error creating session:', error);
-    
+
     const fallbackSession = {
       id: `fallback-${Date.now()}`,
       user_id: userId,
@@ -236,16 +426,12 @@ async function handleCreateSession(userId: string, workspaceId?: string) {
       file_count: 0,
       image_count: 0,
     };
-    
+
     return NextResponse.json({ session: fallbackSession });
   }
 }
 
 async function handleGetMessages(sessionId: string) {
-  if (!sessionId) {
-    return NextResponse.json({ error: 'Session ID required' }, { status: 400 });
-  }
-
   if (sessionId.startsWith('local-') || sessionId.startsWith('fallback-')) {
     return NextResponse.json({ messages: [] });
   }
@@ -275,21 +461,17 @@ async function handleChat(
   message: string,
   files?: Array<{ name: string; content: string; mimeType: string }>
 ) {
-  if (!message) {
-    return NextResponse.json({ error: 'Message required' }, { status: 400 });
-  }
-
   const startTime = Date.now();
 
   try {
     // Try to get user's OAuth credentials from Supabase first, then cookies as fallback
     let userCredentials = await getUserIntegrations(userId);
-    
+
     // If no credentials from Supabase, try cookies
     if (Object.keys(userCredentials).length === 0) {
       userCredentials = await getTokensFromCookies();
     }
-    
+
     // Try Cloud Run agent first
     try {
       const cloudRunResponse = await callCloudRunAgent(
@@ -299,7 +481,7 @@ async function handleChat(
         files,
         userCredentials
       );
-      
+
       if (cloudRunResponse) {
         return cloudRunResponse;
       }
@@ -307,9 +489,12 @@ async function handleChat(
       console.warn('Cloud Run agent unavailable, falling back to direct API:', cloudRunError);
     }
 
+    // Fetch conversation history for the Gemini fallback
+    const history = await getConversationHistory(sessionId);
+
     // Fallback: Direct Gemini API call
-    return await callGeminiDirectly(sessionId, userId, message, files, startTime);
-    
+    return await callGeminiDirectly(sessionId, userId, message, files, startTime, history);
+
   } catch (error) {
     console.error('Chat error:', error);
     return NextResponse.json(
@@ -330,12 +515,14 @@ async function callCloudRunAgent(
   credentials: UserCredentials
 ): Promise<NextResponse | null> {
   const startTime = Date.now();
-  
+
   try {
     // Convert credentials to the format expected by the server
-    const formattedCredentials: Record<string, any> = {};
+    const formattedCredentials: Record<string, FormattedCredential> = {};
+    const connectedServices: string[] = [];
+
     for (const [key, value] of Object.entries(credentials)) {
-      if (value) {
+      if (value && value.access_token) {
         formattedCredentials[key] = {
           service: key,
           access_token: value.access_token,
@@ -343,20 +530,54 @@ async function callCloudRunAgent(
           token_expiry: value.token_expiry || null,
           scopes: [],
         };
+        connectedServices.push(key);
+      }
+    }
+
+    console.log(`[BI Agent] Connected services: ${connectedServices.join(', ') || 'none'}`);
+    console.log(`[BI Agent] Files to send: ${files?.length || 0}`);
+
+    // Build file context string for the message, with smart truncation for large files
+    let messageWithFileContext = message;
+    if (files && files.length > 0) {
+      const fileContextParts: string[] = [];
+      let totalFileChars = 0;
+      const perFileBudget = Math.min(MAX_SINGLE_FILE_CHARS, Math.floor(MAX_FILE_CONTENT_CHARS / files.length));
+
+      for (const file of files) {
+        if (file.content && file.content.trim()) {
+          const remainingBudget = MAX_FILE_CONTENT_CHARS - totalFileChars;
+          const budget = Math.min(perFileBudget, remainingBudget);
+          if (budget <= 0) {
+            fileContextParts.push(`\n\n--- FILE: ${file.name} (${file.mimeType}) ---\n[File content omitted: token budget exhausted. File size: ${file.content.length} characters.]\n--- END OF FILE: ${file.name} ---`);
+            continue;
+          }
+          const truncatedContent = truncateFileContent(file.content, file.name, budget);
+          totalFileChars += truncatedContent.length;
+          const wasTruncated = truncatedContent.length < file.content.length;
+          const truncNote = wasTruncated ? ` [truncated from ${file.content.length} to ${truncatedContent.length} chars]` : '';
+          fileContextParts.push(`\n\n--- FILE: ${file.name} (${file.mimeType})${truncNote} ---\n${truncatedContent}\n--- END OF FILE: ${file.name} ---`);
+        }
+      }
+      if (fileContextParts.length > 0) {
+        messageWithFileContext = `The user has uploaded the following files for analysis:\n${fileContextParts.join('\n')}\n\nUser's question: ${message}`;
       }
     }
 
     // Build the request payload for Cloud Run agent (matches server.py QueryRequest)
-    const payload = {
-      message,
+    const payload: CloudRunPayload = {
+      message: messageWithFileContext,
       session_id: sessionId,
       user_context: {
         user_id: userId,
         workspace_id: sessionId,
         credentials: formattedCredentials,
       },
+      // Pass file names as strings (matches FastAPI QueryRequest: files: List[str])
       files: files?.map(f => f.name) || [],
     };
+
+    console.log(`[BI Agent] Sending to Cloud Run with message length: ${messageWithFileContext.length}`);
 
     const response = await fetch(`${BI_AGENT_URL}/query`, {
       method: 'POST',
@@ -368,20 +589,37 @@ async function callCloudRunAgent(
       signal: AbortSignal.timeout(60000),
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Cloud Run agent error:', errorText);
-      return null; // Fall back to direct API
+    const responseText = await response.text();
+    let data: CloudRunResponseData;
+
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      console.error('Cloud Run response not JSON. Status:', response.status, 'Body:', responseText.slice(0, 500));
+      // Don't silently return null; warn and fall through to Gemini fallback
+      console.warn('Cloud Run returned non-JSON response, falling back to direct Gemini API');
+      return null;
     }
 
-    const data = await response.json();
+    if (!response.ok) {
+      console.error('Cloud Run agent error:', data);
+      // Return the error to the user instead of falling back silently
+      const rawError = data.detail || data.error || data.message || 'Cloud Run agent error';
+      const errorMessage = typeof rawError === 'string' ? rawError : JSON.stringify(rawError);
+      return NextResponse.json(
+        { error: errorMessage },
+        { status: response.status }
+      );
+    }
+
     const latency = Date.now() - startTime;
 
     // Extract response from Cloud Run agent format (matches server.py QueryResponse)
     const assistantText = data.text || data.response || data.message || 'I apologize, but I could not generate a response.';
-    
-    // Extract visualization metadata
-    const visualizations = data.visualizations || [];
+
+    // Extract visualization metadata - always return array or undefined, never null
+    const visualizations = data.visualizations;
+    const hasVisualizations = Array.isArray(visualizations) && visualizations.length > 0;
 
     return NextResponse.json({
       response: assistantText,
@@ -397,10 +635,10 @@ async function callCloudRunAgent(
         latency_ms: latency,
         source: 'cloud_run',
         processing_time_ms: data.processing_time_ms,
-        connected_services: Object.keys(credentials),
+        connected_services: connectedServices,
         tool_calls: data.tool_calls || [],
       },
-      visualization: visualizations.length > 0 ? visualizations : null,
+      ...(hasVisualizations ? { visualization: visualizations } : {}),
     });
   } catch (error) {
     console.error('Cloud Run request failed:', error);
@@ -416,7 +654,8 @@ async function callGeminiDirectly(
   userId: string,
   message: string,
   files: Array<{ name: string; content: string; mimeType: string }> | undefined,
-  startTime: number
+  startTime: number,
+  history: HistoryMessage[] = []
 ): Promise<NextResponse> {
   if (!hasValidCredentials) {
     return NextResponse.json(
@@ -425,27 +664,49 @@ async function callGeminiDirectly(
     );
   }
 
-  // Build message with file contents
-  const parts: any[] = [];
-  
+  // Build conversation contents with history
+  const contents: GeminiContent[] = [];
+
+  // Add conversation history
+  for (const msg of history) {
+    contents.push({
+      role: msg.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: msg.content }],
+    });
+  }
+
+  // Build current message with file contents (truncated for token limits)
+  const parts: GeminiPart[] = [];
+
   if (files && files.length > 0) {
+    let totalFileChars = 0;
+    const perFileBudget = Math.min(MAX_SINGLE_FILE_CHARS, Math.floor(MAX_FILE_CONTENT_CHARS / files.length));
+
     for (const file of files) {
-      parts.push({
-        text: `[Document: ${file.name}]\n${file.content}\n[End of ${file.name}]`
-      });
+      if (file.content && file.content.trim()) {
+        const remainingBudget = MAX_FILE_CONTENT_CHARS - totalFileChars;
+        const budget = Math.min(perFileBudget, remainingBudget);
+        if (budget <= 0) {
+          parts.push({ text: `[Document: ${file.name}]\n[Content omitted: token budget exhausted. File size: ${file.content.length} chars.]\n[End of ${file.name}]` });
+          continue;
+        }
+        const truncated = truncateFileContent(file.content, file.name, budget);
+        totalFileChars += truncated.length;
+        parts.push({ text: `[Document: ${file.name}]\n${truncated}\n[End of ${file.name}]` });
+      }
     }
   }
-  
+
   parts.push({ text: message });
 
-  const contents: any[] = [{
+  contents.push({
     role: 'user',
     parts,
-  }];
+  });
 
   // Call Gemini API
   const endpoint = getGeminiEndpoint('gemini-2.0-flash');
-  
+
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: getHeaders(),
@@ -461,13 +722,14 @@ async function callGeminiDirectly(
     }),
   });
 
-  const data = await response.json();
+  const data: GeminiResponseData = await response.json();
   const latency = Date.now() - startTime;
 
   if (!response.ok) {
     console.error('Vertex AI Error:', data);
+    const errorMsg = data.error?.message || 'AI generation failed';
     return NextResponse.json(
-      { error: data.error?.message || 'AI generation failed' },
+      { error: errorMsg },
       { status: 500 }
     );
   }
@@ -509,78 +771,6 @@ function getHeaders(): HeadersInit {
   return {
     'Content-Type': 'application/json',
   };
-}
-
-// Handle file uploads
-export async function PUT(request: NextRequest) {
-  try {
-    const formData = await request.formData();
-    const file = formData.get('file') as File;
-    const userId = formData.get('userId') as string;
-    const sessionId = formData.get('sessionId') as string;
-    const workspaceId = formData.get('workspaceId') as string | null;
-
-    if (!file || !userId || !sessionId) {
-      return NextResponse.json(
-        { error: 'File, userId, and sessionId required' },
-        { status: 400 }
-      );
-    }
-
-    if (file.size > 50 * 1024 * 1024) {
-      return NextResponse.json(
-        { error: 'File size exceeds 50MB limit' },
-        { status: 400 }
-      );
-    }
-
-    const timestamp = Date.now();
-    const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-    const storagePath = `${userId}/${sessionId}/${timestamp}_${safeName}`;
-
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    const { error: uploadError } = await supabase.storage
-      .from('user-files')
-      .upload(storagePath, buffer, {
-        contentType: file.type,
-        upsert: false,
-      });
-
-    if (uploadError) {
-      console.error('Upload error:', uploadError);
-      return NextResponse.json(
-        { error: 'Failed to upload file' },
-        { status: 500 }
-      );
-    }
-
-    const { data: fileData, error: dbError } = await supabase
-      .from('user_files')
-      .insert({
-        user_id: userId,
-        session_id: sessionId,
-        workspace_id: workspaceId,
-        file_name: file.name,
-        file_type: file.type,
-        file_size: file.size,
-        storage_path: storagePath,
-        processing_status: 'completed',
-      })
-      .select()
-      .single();
-
-    if (dbError) throw dbError;
-
-    return NextResponse.json({ file: fileData });
-  } catch (error) {
-    console.error('File upload error:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Upload failed' },
-      { status: 500 }
-    );
-  }
 }
 
 // Get sessions or files
@@ -648,7 +838,6 @@ export async function GET(request: NextRequest) {
       capabilities: [
         'chat',
         'document-analysis',
-        'file-upload',
         'session-management',
         'gmail-integration',
         'drive-integration',

@@ -1,476 +1,1095 @@
 'use client';
 
-import { useState, useCallback } from 'react';
-import { Card, CardBody, Button, Input, Spinner, Tabs, Tab, CircularProgress } from '@heroui/react';
-import { Upload, FileText, Download, BarChart3, Trash2, Eye, Search, Database, TrendingUp, PieChart, Zap, LineChart as LineChartIcon, Activity, Target } from 'lucide-react';
+import { useState, useCallback, useRef, useEffect } from 'react';
+import { Button, ScrollShadow, Tooltip, Modal, ModalContent, ModalHeader, ModalBody, Badge } from '@heroui/react';
+import { Upload, FileText, Send, Plus, MessageSquare, Trash2, PanelLeftClose, PanelLeft, AlertCircle, X, Bot, FileSpreadsheet, File, FolderOpen, MoreVertical, Edit2, Check, Loader2, RefreshCw, FileType } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useDropzone } from 'react-dropzone';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
-import { localDB } from '@/lib/local-db';
 import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
 import { agentThemes } from '@/lib/theme';
-import { ProgressIndicator } from '@/components/ui/progress-indicator';
-import { googleAIService } from '@/lib/google-ai-service';
+import AILoadingState from '@/components/ui/ai-loading-state';
+import { ConnectorDropdown } from '@/components/ui/connector-dropdown';
+import { OpenUIRenderer, type VisualizationConfig } from '@/components/ui/openui-renderer';
+import {
+  createSession,
+  getSessions,
+  deleteSession,
+  updateSessionTitle,
+  addMessage,
+  getSessionWithMessages,
+  generateTitleFromMessage,
+  type AgentSession,
+  type ChatMessage as DBChatMessage,
+} from '@/lib/sessions-api';
 
-const samplePrompts = [
-  "Show me revenue trend for last 6 months",
-  "Compare customer churn rate vs acquisition rate",
-  "What are the top 3 performing products?",
-  "Analyze sales performance by region",
-  "Generate monthly growth report"
-];
+// Types
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  timestamp: string;
+  visualization?: VisualizationConfig | VisualizationConfig[];
+  failed?: boolean;
+  metadata?: {
+    source?: string;
+    tool_calls?: unknown[];
+    connected_services?: string[];
+  };
+}
 
-const sampleData = [
-  { month: 'Jan', revenue: 4000, sales: 240, customers: 140 },
-  { month: 'Feb', revenue: 3000, sales: 139, customers: 120 },
-  { month: 'Mar', revenue: 2000, sales: 980, customers: 160 },
-  { month: 'Apr', revenue: 2780, sales: 390, customers: 180 },
-  { month: 'May', revenue: 1890, sales: 480, customers: 190 },
-  { month: 'Jun', revenue: 2390, sales: 380, customers: 200 },
+interface UploadedFile {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  content: string;
+  dbId?: string; // ID in Supabase
+}
+
+// Quick action suggestions
+const QUICK_ACTIONS = [
+  { label: 'Analyze trends', prompt: 'Analyze the key trends in this data' },
+  { label: 'Generate summary', prompt: 'Generate a summary of the uploaded data' },
+  { label: 'Find insights', prompt: 'What are the most important insights from this data?' },
+  { label: 'Create report', prompt: 'Create a business report based on the data' },
 ];
 
 export function BIAgent() {
-  const [files, setFiles] = useState<any[]>([]);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysis, setAnalysis] = useState<any>(null);
-  const [query, setQuery] = useState('');
-  const [reports, setReports] = useState<any[]>([]);
   const { user } = useAuthStore();
   const theme = agentThemes.bi;
 
-  const onDrop = useCallback(async (acceptedFiles: File[]) => {
-    const newFiles = acceptedFiles.map(file => ({
-      id: generateId(),
-      file,
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      status: 'uploaded'
-    }));
-    
-    setFiles(prev => [...prev, ...newFiles]);
+  // Sessions state
+  const [sessions, setSessions] = useState<AgentSession[]>([]);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [isLoadingSessions, setIsLoadingSessions] = useState(false);
 
-    // Simulate saving to local DB
-    for (const fileData of newFiles) {
-      await localDB.createUpload({
-        user_id: user?.id,
-        file_url: fileData.name, // In real app, this would be a URL
-        type: fileData.type.includes('csv') ? 'csv' : 
-              fileData.type.includes('sheet') ? 'excel' : 'pdf',
-        name: fileData.name,
-        size: fileData.size
-      });
+  // Chat state
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [connectedServices, setConnectedServices] = useState<string[]>([]);
+
+  // UI state
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isFilesModalOpen, setIsFilesModalOpen] = useState(false);
+  const [inputValue, setInputValue] = useState('');
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [deleteConfirmSessionId, setDeleteConfirmSessionId] = useState<string | null>(null);
+
+  // Track whether current session has had its first message (for title generation)
+  const isFirstMessageRef = useRef(true);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-dismiss error after 5 seconds
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => setError(null), 5000);
+      return () => clearTimeout(timer);
     }
-  }, [user]);
+  }, [error]);
+
+  // Auto-resize textarea
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (textarea) {
+      textarea.style.height = 'auto';
+      textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`;
+    }
+  }, [inputValue]);
+
+  // Load sessions on mount
+  useEffect(() => {
+    if (user?.id) {
+      setIsLoadingSessions(true);
+      loadSessions();
+    }
+  }, [user?.id]);
+
+  // Load messages when session changes
+  useEffect(() => {
+    if (currentSessionId && user?.id) {
+      loadSessionMessages(currentSessionId);
+      loadSessionFiles(currentSessionId);
+    } else {
+      setMessages([]);
+      setUploadedFiles([]);
+    }
+  }, [currentSessionId, user?.id]);
+
+  // Reset first-message flag when session changes or messages load
+  useEffect(() => {
+    isFirstMessageRef.current = messages.length === 0;
+  }, [currentSessionId, messages.length]);
+
+  // Load files for a session from Supabase
+  const loadSessionFiles = async (sessionId: string) => {
+    if (!user?.id) return;
+    try {
+      const res = await fetch(`/api/files?userId=${user.id}&sessionId=${sessionId}`);
+      if (res.ok) {
+        const data = await res.json();
+        const files: UploadedFile[] = (data.files || []).map((f: any) => ({
+          id: f.id,
+          name: f.file_name,
+          type: f.file_type,
+          size: f.file_size,
+          content: f.extracted_text || '',
+          dbId: f.id,
+        }));
+        setUploadedFiles(files);
+      }
+    } catch (err) {
+      console.error('Error loading session files:', err);
+    }
+  };
+
+  const loadSessions = async () => {
+    if (!user?.id) {
+      setIsLoadingSessions(false);
+      return;
+    }
+
+    setIsLoadingSessions(true);
+    try {
+      const loadedSessions = await getSessions(user.id, 'BI');
+      setSessions(loadedSessions);
+
+      // Auto-select the most recent session if none selected
+      if (loadedSessions.length > 0 && !currentSessionId) {
+        setCurrentSessionId(loadedSessions[0].id);
+      }
+    } catch (err) {
+      console.error('Error loading sessions:', err);
+    } finally {
+      setIsLoadingSessions(false);
+    }
+  };
+
+  const loadSessionMessages = async (sessionId: string) => {
+    if (!user?.id) return;
+    try {
+      const { messages: dbMessages } = await getSessionWithMessages(user.id, sessionId);
+      const formattedMessages: ChatMessage[] = dbMessages.map((msg: DBChatMessage) => ({
+        id: msg.id,
+        role: msg.role as 'user' | 'assistant' | 'system',
+        content: msg.content,
+        timestamp: msg.created_at || new Date().toISOString(),
+        visualization: (msg.metadata as any)?.visualization,
+        metadata: msg.metadata as ChatMessage['metadata'],
+      }));
+      setMessages(formattedMessages);
+    } catch (err) {
+      console.error('Error loading messages:', err);
+    }
+  };
+
+  const createNewSession = async () => {
+    if (!user?.id) return;
+
+    try {
+      const newSession = await createSession(user.id, 'BI', 'New BI Chat');
+
+      if (newSession) {
+        setSessions(prev => [newSession, ...prev]);
+        setCurrentSessionId(newSession.id);
+        setMessages([]);
+        setUploadedFiles([]);
+      }
+    } catch (err) {
+      console.error('Error creating session:', err);
+      setError('Failed to create new chat');
+    }
+  };
+
+  const handleDeleteSession = async (sessionId: string) => {
+    if (!user?.id) return;
+    try {
+      const success = await deleteSession(user.id, sessionId);
+      if (success) {
+        setSessions(prev => prev.filter(s => s.id !== sessionId));
+        if (currentSessionId === sessionId) {
+          const remaining = sessions.filter(s => s.id !== sessionId);
+          setCurrentSessionId(remaining.length > 0 ? remaining[0].id : null);
+        }
+      }
+    } catch (err) {
+      console.error('Error deleting session:', err);
+      setError('Failed to delete chat');
+    } finally {
+      setDeleteConfirmSessionId(null);
+    }
+  };
+
+  const startEditingSession = (session: AgentSession) => {
+    setEditingSessionId(session.id);
+    setEditingTitle(session.title || '');
+  };
+
+  const saveSessionTitle = async () => {
+    if (!editingSessionId || !editingTitle.trim() || !user?.id) return;
+
+    try {
+      await updateSessionTitle(user.id, editingSessionId, editingTitle.trim());
+      setSessions(prev => prev.map(s =>
+        s.id === editingSessionId ? { ...s, title: editingTitle.trim() } : s
+      ));
+    } catch (err) {
+      console.error('Error updating title:', err);
+    } finally {
+      setEditingSessionId(null);
+      setEditingTitle('');
+    }
+  };
+
+  // Upload file to Supabase Storage
+  const uploadFile = useCallback(async (file: File) => {
+    if (!user?.id) {
+      setError('Please sign in to upload files');
+      return;
+    }
+
+    // Create session if none exists
+    let sessionId = currentSessionId;
+    if (!sessionId) {
+      const newSession = await createSession(user.id, 'BI', 'New BI Chat');
+      if (newSession) {
+        sessionId = newSession.id;
+        setSessions(prev => [newSession, ...prev]);
+        setCurrentSessionId(newSession.id);
+      } else {
+        setError('Failed to create session for file upload');
+        return;
+      }
+    }
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('userId', user.id);
+      formData.append('sessionId', sessionId);
+
+      const res = await fetch('/api/files', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Upload failed');
+      }
+
+      const data = await res.json();
+
+      // Add to local state
+      const uploadedFile: UploadedFile = {
+        id: data.file.id,
+        name: data.file.file_name,
+        type: data.file.file_type,
+        size: data.file.file_size,
+        content: data.content || '',
+        dbId: data.file.id,
+      };
+      setUploadedFiles(prev => [...prev, uploadedFile]);
+    } catch (err) {
+      console.error('Error uploading file:', err);
+      setError(err instanceof Error ? err.message : 'Failed to upload file');
+    } finally {
+      setIsUploading(false);
+    }
+  }, [currentSessionId, user?.id]);
+
+  // Handle file input change
+  const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+
+    for (const file of Array.from(files)) {
+      await uploadFile(file);
+    }
+
+    // Reset input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  // Open file picker
+  const openFilePicker = () => {
+    fileInputRef.current?.click();
+  };
+
+  // File upload via dropzone (for drag & drop)
+  const onDrop = useCallback(async (acceptedFiles: File[]) => {
+    for (const file of acceptedFiles) {
+      await uploadFile(file);
+    }
+  }, [uploadFile]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: {
       'text/csv': ['.csv'],
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+      'application/json': ['.json'],
+      'text/plain': ['.txt', '.md', '.xml', '.log'],
+      'application/pdf': ['.pdf'],
       'application/vnd.ms-excel': ['.xls'],
-      'application/pdf': ['.pdf']
-    }
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+      'application/msword': ['.doc'],
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+      'application/vnd.ms-powerpoint': ['.ppt'],
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'],
+      'text/tab-separated-values': ['.tsv'],
+    },
+    noClick: true,
+    noKeyboard: true,
   });
 
-  const parseCSVData = async (file: File): Promise<any[]> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const text = e.target?.result as string;
-        const lines = text.split('\n').filter(line => line.trim());
-        
-        if (lines.length < 2) {
-          resolve(sampleData); // Fallback to sample if file is empty
+  // Remove file from storage and local state
+  const removeFile = async (fileId: string) => {
+    const file = uploadedFiles.find(f => f.id === fileId);
+    if (file?.dbId && user?.id) {
+      try {
+        await fetch(`/api/files?fileId=${file.dbId}&userId=${user.id}`, {
+          method: 'DELETE',
+        });
+      } catch (err) {
+        console.error('Error deleting file:', err);
+      }
+    }
+    setUploadedFiles(prev => prev.filter(f => f.id !== fileId));
+  };
+
+  // Clear all files from Supabase and local state
+  const clearAllFiles = async () => {
+    if (!user?.id) return;
+
+    const deletePromises = uploadedFiles
+      .filter(f => f.dbId)
+      .map(f =>
+        fetch(`/api/files?fileId=${f.dbId}&userId=${user.id}`, {
+          method: 'DELETE',
+        }).catch(err => console.error('Error deleting file:', err))
+      );
+
+    await Promise.all(deletePromises);
+    setUploadedFiles([]);
+  };
+
+  // Send message to API
+  const sendMessage = useCallback(async (content: string) => {
+    if (!content.trim() || isProcessing) return;
+
+    // Set processing immediately to prevent double-sends
+    setIsProcessing(true);
+    setError(null);
+
+    // Capture first-message state before modifying messages
+    const isFirstMsg = isFirstMessageRef.current;
+    isFirstMessageRef.current = false;
+
+    // Create session if none exists
+    let sessionId = currentSessionId;
+    if (!sessionId && user?.id) {
+      try {
+        const newSession = await createSession(user.id, 'BI', 'New BI Chat');
+        if (newSession) {
+          sessionId = newSession.id;
+          setSessions(prev => [newSession, ...prev]);
+          setCurrentSessionId(newSession.id);
+        } else {
+          setError('Failed to create session');
+          setIsProcessing(false);
           return;
         }
-
-        const headers = lines[0].split(',').map(h => h.trim());
-        const data = lines.slice(1).map(line => {
-          const values = line.split(',');
-          const obj: any = {};
-          headers.forEach((header, index) => {
-            const value = values[index]?.trim();
-            // Try to parse as number, otherwise keep as string
-            obj[header] = !isNaN(Number(value)) && value !== '' ? Number(value) : value;
-          });
-          return obj;
-        });
-        
-        resolve(data.length > 0 ? data : sampleData);
-      };
-      reader.onerror = () => {
-        console.error('Error reading file');
-        resolve(sampleData); // Fallback to sample on error
-      };
-      reader.readAsText(file);
-    });
-  };
-
-  const analyzeData = async (prompt?: string) => {
-    setIsAnalyzing(true);
-    
-    try {
-      // Parse uploaded CSV files or use sample data
-      let dataToAnalyze = sampleData;
-      
-      if (files.length > 0) {
-        const csvFile = files.find(f => f.type.includes('csv'));
-        if (csvFile) {
-          dataToAnalyze = await parseCSVData(csvFile.file);
-        }
+      } catch (err) {
+        console.error('Error creating session:', err);
+        setError('Failed to create session');
+        setIsProcessing(false);
+        return;
       }
-      
-      // Use real AI service with actual uploaded data
-      const result = await googleAIService.analyzeBusinessData(
-        prompt || query || "Analyze revenue trends and provide insights",
-        dataToAnalyze
-      );
-      
-      const aiAnalysis = {
-        summary: result.summary,
-        insights: result.insights,
-        recommendations: result.recommendations,
-        data: dataToAnalyze,
-        charts: {
-          revenue: dataToAnalyze,
-          trends: dataToAnalyze
-        }
-      };
-      
-      setAnalysis(aiAnalysis);
-      
-      // Save report to local DB
-      const report = await localDB.createReport({
-        user_id: user?.id,
-        agent: 'BI',
-        content: JSON.stringify(aiAnalysis),
-        title: prompt || query || 'Revenue Analysis Report'
+    }
+
+    if (!sessionId) {
+      setError('Please sign in to use the BI Agent');
+      setIsProcessing(false);
+      return;
+    }
+
+    // Add user message locally
+    const userMessage: ChatMessage = {
+      id: generateId(),
+      role: 'user',
+      content,
+      timestamp: new Date().toISOString(),
+    };
+
+    setMessages(prev => [...prev, userMessage]);
+    setInputValue('');
+
+    // Save user message to DB
+    if (user?.id) {
+      await addMessage(user.id, sessionId, 'user', content);
+
+      // Auto-update session title from first message
+      if (isFirstMsg) {
+        const newTitle = generateTitleFromMessage(content);
+        await updateSessionTitle(user.id, sessionId, newTitle);
+        loadSessions();
+      }
+    }
+
+    try {
+      // Prepare file contents for the API
+      const fileContents = uploadedFiles.map(f => ({
+        name: f.name,
+        content: f.content,
+        mimeType: f.type,
+      }));
+
+      // Call BI API with session ID for memory isolation
+      const response = await fetch('/api/agent/bi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'chat',
+          userId: user?.id || 'anonymous',
+          sessionId,
+          message: content,
+          files: fileContents.length > 0 ? fileContents : undefined,
+        }),
       });
-      
-      setReports(prev => [report, ...prev]);
-    } catch (error) {
-      console.error('Analysis error:', error);
-      // Fallback to mock data
-      const mockAnalysis = {
-        summary: "Analysis temporarily unavailable. Please try again.",
-        insights: ["Unable to generate insights at this time"],
-        recommendations: ["Please retry the analysis"],
-        data: sampleData,
-        charts: {
-          revenue: sampleData,
-          trends: sampleData
-        }
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : JSON.stringify(data.error) || 'Failed to get response');
+      }
+
+      // Add assistant message locally
+      const assistantMessage: ChatMessage = {
+        id: generateId(),
+        role: 'assistant',
+        content: data.response,
+        timestamp: new Date().toISOString(),
+        visualization: data.visualization,
+        metadata: {
+          source: data.metadata?.source,
+          tool_calls: data.metadata?.tool_calls,
+          connected_services: data.metadata?.connected_services,
+        },
       };
-      setAnalysis(mockAnalysis);
+
+      setMessages(prev => [...prev, assistantMessage]);
+
+      // Save assistant message to DB (include visualization in metadata for persistence)
+      if (user?.id) {
+        await addMessage(user.id, sessionId, 'assistant', data.response, {
+          ...assistantMessage.metadata,
+          visualization: data.visualization,
+        });
+      }
+
+      // Scroll to bottom
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+
+    } catch (err) {
+      console.error('Chat error:', err);
+      setError(err instanceof Error ? err.message : 'Failed to send message');
+      // Mark the last user message as failed so retry button shows
+      setMessages(prev => {
+        const updated = [...prev];
+        const lastIdx = updated.length - 1;
+        if (lastIdx >= 0 && updated[lastIdx].role === 'user') {
+          updated[lastIdx] = { ...updated[lastIdx], failed: true };
+        }
+        return updated;
+      });
     } finally {
-      setIsAnalyzing(false);
+      setIsProcessing(false);
+    }
+  }, [uploadedFiles, user, isProcessing, currentSessionId]);
+
+  // Retry a failed message
+  const retryMessage = useCallback((messageId: string) => {
+    const msg = messages.find(m => m.id === messageId);
+    if (!msg) return;
+    // Remove the failed message and resend
+    setMessages(prev => prev.filter(m => m.id !== messageId));
+    sendMessage(msg.content);
+  }, [messages, sendMessage]);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(inputValue);
     }
   };
 
-  const exportReport = (format: 'csv' | 'pdf') => {
-    if (!analysis) return;
-    
-    if (format === 'csv') {
-      const csv = analysis.data.map((row: any) => Object.values(row).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'bi-report.csv';
-      a.click();
-    } else {
-      // For PDF export, you would use jsPDF here
-      console.log('PDF export functionality would be implemented here');
+  const getFileIcon = (type: string) => {
+    if (type.includes('spreadsheet') || type.includes('csv') || type.includes('excel')) {
+      return <FileSpreadsheet className="w-4 h-4 text-green-400" />;
     }
+    if (type.includes('json')) {
+      return <FileText className="w-4 h-4 text-yellow-400" />;
+    }
+    if (type.includes('pdf')) {
+      return <FileType className="w-4 h-4 text-red-400" />;
+    }
+    return <File className="w-4 h-4 text-gray-400" />;
   };
+
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diff = now.getTime() - date.getTime();
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+
+    if (days === 0) return 'Today';
+    if (days === 1) return 'Yesterday';
+    if (days < 7) return `${days} days ago`;
+    return date.toLocaleDateString();
+  };
+
+  // Render empty state (no session selected)
+  const renderEmptyState = () => (
+    <div className="flex-1 flex flex-col items-center justify-center p-8">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-center max-w-lg"
+      >
+        <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-[#E93841] to-[#c72d35] flex items-center justify-center">
+          <Bot className="w-10 h-10 text-white" />
+        </div>
+        <h2 className="text-2xl font-bold text-white mb-3">BI Agent</h2>
+        <p className="text-gray-400 mb-6">
+          Upload your data files and ask questions. I'll help you analyze trends, generate insights, and create reports.
+        </p>
+
+        {/* Upload Area */}
+        <div
+          className={`border-2 border-dashed rounded-xl p-8 mb-6 transition-colors cursor-pointer ${
+            isDragActive ? 'border-[#E93841] bg-[#E93841]/10' : 'border-gray-700 hover:border-gray-600'
+          }`}
+          onClick={openFilePicker}
+        >
+          <Upload className="w-8 h-8 mx-auto mb-3 text-gray-500" />
+          <p className="text-gray-400">
+            {isDragActive ? 'Drop files here...' : 'Drop files here or click to upload'}
+          </p>
+          <p className="text-gray-500 text-sm mt-1">CSV, Excel, PDF, Word, PowerPoint, JSON, TXT</p>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="flex flex-wrap justify-center gap-2">
+          {QUICK_ACTIONS.map((action) => (
+            <Button
+              key={action.label}
+              size="sm"
+              variant="bordered"
+              className="border-gray-700 text-gray-300 hover:bg-gray-800"
+              onPress={() => sendMessage(action.prompt)}
+            >
+              {action.label}
+            </Button>
+          ))}
+        </div>
+      </motion.div>
+    </div>
+  );
+
+  // Render chat messages
+  const renderMessages = () => (
+    <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <AnimatePresence>
+        {messages.map((message) => (
+          <motion.div
+            key={message.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.2 }}
+            className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+          >
+            <div className={`max-w-[85%] ${message.role === 'user' ? 'order-2' : 'order-1'}`}>
+              {message.role === 'assistant' && (
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#E93841] to-[#c72d35] flex items-center justify-center">
+                    <Bot className="w-3 h-3 text-white" />
+                  </div>
+                  <span className="text-xs text-gray-400">BI Agent</span>
+                  {message.metadata?.connected_services && message.metadata.connected_services.length > 0 && (
+                    <span className="text-xs text-green-400">
+                      ({message.metadata.connected_services.length} service{message.metadata.connected_services.length > 1 ? 's' : ''} used)
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className={`rounded-2xl ${
+                message.role === 'user'
+                  ? 'bg-[#E93841] text-white p-4'
+                  : 'text-gray-200'
+              }`}>
+                {message.role === 'assistant' ? (
+                  <OpenUIRenderer
+                    content={message.content}
+                    visualization={message.visualization}
+                    metadata={{
+                      source: message.metadata?.source,
+                      responseType: 'analysis',
+                    }}
+                  />
+                ) : (
+                  <p className="whitespace-pre-wrap">{message.content}</p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-xs text-gray-500">
+                  {new Date(message.timestamp).toLocaleTimeString()}
+                </span>
+                {message.failed && (
+                  <button
+                    onClick={() => retryMessage(message.id)}
+                    className="flex items-center gap-1 text-xs text-red-400 hover:text-red-300 transition-colors"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Retry</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+
+      {isProcessing && (
+        <div className="flex justify-start">
+          <div className="bg-gray-800/80 rounded-2xl p-4 min-w-[320px]">
+            <AILoadingState customSequences={[
+              {
+                status: 'Analyzing your documents',
+                lines: [
+                  'Reading document contents...',
+                  'Extracting key data points...',
+                  'Parsing tables and figures...',
+                  'Identifying business metrics...',
+                  'Processing numerical data...',
+                ],
+              },
+              {
+                status: 'Generating business insights',
+                lines: [
+                  'Analyzing trends and patterns...',
+                  'Calculating KPI metrics...',
+                  'Comparing with benchmarks...',
+                  'Identifying opportunities...',
+                  'Building recommendations...',
+                ],
+              },
+              {
+                status: 'Preparing your report',
+                lines: [
+                  'Structuring key findings...',
+                  'Creating data visualizations...',
+                  'Summarizing action items...',
+                  'Formatting final report...',
+                  'Finalizing insights...',
+                ],
+              },
+            ]} />
+          </div>
+        </div>
+      )}
+
+      <div ref={messagesEndRef} />
+    </div>
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center space-x-3 mb-2">
-            <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${theme.primary} flex items-center justify-center`}>
-              <Database className="w-6 h-6 text-white" />
+    <div className="h-full flex bg-[#0a0b08] relative" {...getRootProps()}>
+      <input {...getInputProps()} />
+      {/* Hidden file input for programmatic file picker */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept=".csv,.json,.txt,.md,.xml,.log,.pdf,.xls,.xlsx,.doc,.docx,.ppt,.pptx,.tsv"
+        onChange={handleFileInputChange}
+        className="hidden"
+      />
+
+      {/* Toast-like error notification */}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.2 }}
+            className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-2 px-4 py-3 bg-red-500/15 border border-red-500/30 rounded-xl backdrop-blur-md shadow-lg"
+          >
+            <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
+            <span className="text-sm text-red-400">{error}</span>
+            <button onClick={() => setError(null)} className="ml-2 text-red-400 hover:text-red-300">
+              <X className="w-4 h-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Sessions Sidebar */}
+      <AnimatePresence>
+        {isSidebarOpen && (
+          <motion.div
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 280, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="h-full border-r border-gray-800 bg-[#060703] flex flex-col overflow-hidden"
+          >
+            {/* Sidebar Header */}
+            <div className="p-4 border-b border-gray-800">
+              <Button
+                className="w-full bg-gradient-to-r from-[#E93841] to-[#c72d35] text-white font-medium"
+                startContent={<Plus className="w-4 h-4" />}
+                onPress={createNewSession}
+              >
+                New Chat
+              </Button>
             </div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">BI Agent</h1>
+
+            {/* Sessions List */}
+            <ScrollShadow className="flex-1 p-2">
+              {isLoadingSessions ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-gray-500" />
+                </div>
+              ) : sessions.length === 0 ? (
+                <div className="text-center py-8">
+                  <MessageSquare className="w-8 h-8 mx-auto text-gray-600 mb-2" />
+                  <p className="text-sm text-gray-500">No chats yet</p>
+                  <p className="text-xs text-gray-600 mt-1">Start a new conversation</p>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {sessions.map((session) => (
+                    <div
+                      key={session.id}
+                      className={`group relative flex items-center gap-2 p-3 rounded-xl cursor-pointer transition-colors ${
+                        currentSessionId === session.id
+                          ? 'bg-[#E93841]/20 border border-[#E93841]/30'
+                          : 'hover:bg-gray-800/50'
+                      }`}
+                      onClick={() => setCurrentSessionId(session.id)}
+                    >
+                      <MessageSquare className="w-4 h-4 text-gray-400 flex-shrink-0" />
+
+                      {editingSessionId === session.id ? (
+                        <div className="flex-1 flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={editingTitle}
+                            onChange={(e) => setEditingTitle(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && saveSessionTitle()}
+                            className="flex-1 bg-gray-800 rounded px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#E93841]"
+                            autoFocus
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              saveSessionTitle();
+                            }}
+                            className="p-1 hover:bg-gray-700 rounded"
+                          >
+                            <Check className="w-4 h-4 text-green-400" />
+                          </button>
+                        </div>
+                      ) : deleteConfirmSessionId === session.id ? (
+                        <div className="flex-1 flex items-center gap-2">
+                          <span className="text-xs text-red-400 flex-1">Delete this chat?</span>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteSession(session.id);
+                            }}
+                            className="px-2 py-0.5 text-xs bg-red-500/20 text-red-400 rounded hover:bg-red-500/30"
+                          >
+                            Yes
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteConfirmSessionId(null);
+                            }}
+                            className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded hover:bg-gray-600"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-white truncate">
+                              {session.title || 'New Chat'}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {formatDate(session.last_activity_at)}
+                              {session.message_count ? ` · ${session.message_count} messages` : ''}
+                            </p>
+                          </div>
+
+                          <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-opacity">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                startEditingSession(session);
+                              }}
+                              className="p-1 hover:bg-gray-700 rounded"
+                            >
+                              <Edit2 className="w-3 h-3 text-gray-400" />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteConfirmSessionId(session.id);
+                              }}
+                              className="p-1 hover:bg-red-500/20 rounded"
+                            >
+                              <Trash2 className="w-3 h-3 text-red-400" />
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ScrollShadow>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header */}
+        <div className="h-14 border-b border-gray-800 flex items-center justify-between px-4">
+          <div className="flex items-center gap-3">
+            <Button
+              isIconOnly
+              variant="light"
+              className="text-gray-400"
+              onPress={() => setIsSidebarOpen(!isSidebarOpen)}
+            >
+              {isSidebarOpen ? <PanelLeftClose className="w-5 h-5" /> : <PanelLeft className="w-5 h-5" />}
+            </Button>
+            <h1 className="text-lg font-semibold text-white">BI Agent</h1>
+
+            {/* Files indicator */}
+            {uploadedFiles.length > 0 && (
+              <span className="px-2 py-0.5 bg-[#E93841]/20 text-[#E93841] text-xs rounded-full">
+                {uploadedFiles.length} file{uploadedFiles.length > 1 ? 's' : ''} loaded
+              </span>
+            )}
           </div>
-          <p className="text-gray-600 dark:text-gray-400">
-            Business Intelligence & Data Analysis
-          </p>
+
+          <div className="flex items-center gap-3">
+            {/* Files Button */}
+            <Tooltip content="Manage Files">
+              <Button
+                isIconOnly
+                variant="light"
+                className="text-gray-400"
+                onPress={() => setIsFilesModalOpen(true)}
+              >
+                <Badge content={uploadedFiles.length} color="danger" isInvisible={uploadedFiles.length === 0} size="sm">
+                  <FolderOpen className="w-5 h-5" />
+                </Badge>
+              </Button>
+            </Tooltip>
+
+            {/* Upload Button */}
+            <Tooltip content="Upload Files">
+              <Button
+                isIconOnly
+                variant="light"
+                className="text-gray-400"
+                onPress={openFilePicker}
+              >
+                <Upload className="w-5 h-5" />
+              </Button>
+            </Tooltip>
+
+            {/* Connector Dropdown */}
+            <ConnectorDropdown
+              agentType="bi"
+              onConnectionChange={setConnectedServices}
+            />
+          </div>
+        </div>
+
+        {/* Chat Area */}
+        {messages.length === 0 && !isProcessing ? renderEmptyState() : renderMessages()}
+
+        {/* Input Area */}
+        <div className="flex-shrink-0 p-4 border-t border-gray-800">
+          <div className="max-w-4xl mx-auto">
+            <div className="relative flex flex-col rounded-xl bg-gray-800/50 border border-gray-700 focus-within:border-[#E93841]/50 transition-colors">
+              {/* Uploaded files indicator in input */}
+              {uploadedFiles.length > 0 && (
+                <div className="flex items-center gap-2 px-4 py-2 border-b border-gray-700/50">
+                  <FileText className="w-4 h-4 text-[#E93841]" />
+                  <span className="text-xs text-gray-400">
+                    Analyzing {uploadedFiles.length} file{uploadedFiles.length > 1 ? 's' : ''}
+                  </span>
+                  <div className="flex-1" />
+                  <button
+                    onClick={clearAllFiles}
+                    className="text-xs text-gray-500 hover:text-gray-300"
+                  >
+                    Clear files
+                  </button>
+                </div>
+              )}
+
+              {/* Upload progress indicator */}
+              {isUploading && (
+                <div className="flex items-center gap-2 px-4 py-2 border-b border-gray-700/50">
+                  <Loader2 className="w-4 h-4 text-[#E93841] animate-spin" />
+                  <span className="text-xs text-gray-400">Uploading file...</span>
+                </div>
+              )}
+
+              <textarea
+                ref={textareaRef}
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Ask questions about your data..."
+                className="w-full px-4 py-3 bg-transparent text-white placeholder:text-gray-500 resize-none focus:outline-none min-h-[52px] max-h-[200px]"
+                rows={1}
+                disabled={isProcessing}
+              />
+
+              <div className="flex items-center justify-between px-3 pb-3">
+                <Button
+                  isIconOnly
+                  size="sm"
+                  variant="light"
+                  className="text-gray-400 hover:text-white"
+                  onPress={openFilePicker}
+                >
+                  <Upload className="w-4 h-4" />
+                </Button>
+
+                <Button
+                  isIconOnly
+                  size="sm"
+                  style={{
+                    backgroundColor: inputValue.trim() ? '#E93841' : '#374151',
+                    color: inputValue.trim() ? '#fff' : '#9ca3af',
+                  }}
+                  onPress={() => sendMessage(inputValue)}
+                  isDisabled={!inputValue.trim() || isProcessing}
+                  isLoading={isProcessing}
+                >
+                  <Send className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Progress Indicator for Analysis */}
-      <ProgressIndicator 
-        isActive={isAnalyzing}
-        title="Analyzing Data"
-        description="Processing your data and generating insights..."
-        duration={3000}
-        color="primary"
-        onComplete={() => setIsAnalyzing(false)}
-      />
-
-      <Tabs aria-label="BI Agent Options" className="w-full"
+      {/* Files Modal */}
+      <Modal
+        isOpen={isFilesModalOpen}
+        onClose={() => setIsFilesModalOpen(false)}
+        size="2xl"
         classNames={{
-          tabList: `bg-gradient-to-r ${theme.secondary} dark:${theme.dark.secondary} p-1 rounded-lg`,
-          tab: "data-[selected=true]:text-white",
-          tabContent: `data-[selected=true]:bg-gradient-to-r data-[selected=true]:${theme.primary} text-gray-600 dark:text-gray-400`,
+          base: 'bg-gray-900 border border-gray-800',
+          header: 'border-b border-gray-800',
+          body: 'py-6',
         }}
       >
-        <Tab key="upload" title={
-          <div className="flex items-center space-x-2">
-            <Upload className="w-4 h-4" />
-            <span>Data Upload & Analysis</span>
-          </div>
-        }>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-            {/* File Upload */}
-            <Card className={`p-6 border ${theme.border} dark:${theme.dark.border} ${theme.background} dark:${theme.dark.background}`}>
-              <CardBody className="p-0">
-                <div className="flex items-center space-x-2 mb-4">
-                  <Database className={`w-5 h-5 ${theme.icon} dark:${theme.dark.icon}`} />
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                    Upload Data Files
-                  </h3>
-                </div>
-                
-                <div
-                  {...getRootProps()}
-                  className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
-                    isDragActive 
-                      ? `border-blue-500 ${theme.background} dark:${theme.dark.background}` 
-                      : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
-                  }`}
-                >
-                  <input {...getInputProps()} />
-                  <Upload className="mx-auto w-12 h-12 text-gray-400 mb-4" />
-                  {isDragActive ? (
-                    <p className={`${theme.text} dark:${theme.dark.text}`}>Drop the files here...</p>
-                  ) : (
-                    <>
-                      <p className="text-gray-600 dark:text-gray-400 mb-2">
-                        Drag & drop files here, or click to select
-                      </p>
-                      <p className="text-sm text-gray-500 dark:text-gray-500">
-                        Supports CSV, Excel, and PDF files
-                      </p>
-                    </>
-                  )}
-                </div>
-
-                {files.length > 0 && (
-                  <div className="mt-4 space-y-2">
-                    <h4 className="font-medium text-gray-900 dark:text-white">Uploaded Files</h4>
-                    {files.map((file) => (
-                      <div key={file.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                        <div className="flex items-center space-x-3">
-                          <FileText className="w-5 h-5 text-gray-400" />
-                          <div>
-                            <p className="text-sm font-medium text-gray-900 dark:text-white">{file.name}</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">
-                              {(file.size / 1024).toFixed(1)} KB
-                            </p>
-                          </div>
-                        </div>
-                        <Button
-                          isIconOnly
-                          variant="light"
-                          size="sm"
-                          onClick={() => setFiles(files.filter(f => f.id !== file.id))}
-                        >
-                          <Trash2 className="w-4 h-4 text-red-500" />
-                        </Button>
+        <ModalContent>
+          <ModalHeader className="text-white">
+            <div className="flex items-center gap-2">
+              <FolderOpen className="w-5 h-5 text-[#E93841]" />
+              <span>Your Files</span>
+            </div>
+          </ModalHeader>
+          <ModalBody>
+            {/* Session files - single list */}
+            {uploadedFiles.length === 0 ? (
+              <div className="text-center py-8">
+                <FileText className="w-8 h-8 mx-auto text-gray-600 mb-2" />
+                <p className="text-sm text-gray-500">No files in this session</p>
+              </div>
+            ) : (
+              <div>
+                <h3 className="text-sm font-medium text-gray-400 mb-3">Session Files</h3>
+                <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                  {uploadedFiles.map((file) => (
+                    <div
+                      key={file.id}
+                      className="flex items-center gap-3 p-3 rounded-xl bg-gray-800/50 group"
+                    >
+                      {getFileIcon(file.type)}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-white truncate">{file.name}</p>
+                        <p className="text-xs text-gray-500">{(file.size / 1024).toFixed(1)} KB</p>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </CardBody>
-            </Card>
-
-            {/* Query Interface */}
-            <Card className="p-6">
-              <CardBody className="p-0">
-                <div className="flex items-center space-x-2 mb-4">
-                  <Zap className="w-5 h-5 text-[#E93841]" />
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                    Ask Questions
-                  </h3>
-                </div>
-                
-                <div className="space-y-4">
-                  <Input
-                    placeholder="What insights would you like from your data?"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    startContent={<Search className="w-4 h-4 text-gray-400" />}
-                    onKeyPress={(e) => e.key === 'Enter' && analyzeData()}
-                  />
-                  
-                  <Button
-                    onClick={() => analyzeData()}
-                    isLoading={isAnalyzing}
-                    disabled={isAnalyzing}
-                    className="w-full bg-gradient-to-r from-[#E93841] to-[#d42834] text-white font-semibold"
-                    startContent={!isAnalyzing && <Activity className="w-4 h-4" />}
-                  >
-                    {isAnalyzing ? 'Analyzing...' : 'Analyze Data'}
-                  </Button>
-                </div>
-
-                <div className="mt-6">
-                  <h4 className="font-medium text-gray-900 dark:text-white mb-3">
-                    Quick Prompts
-                  </h4>
-                  <div className="space-y-2">
-                    {samplePrompts.map((prompt, index) => (
-                      <Button
-                        key={index}
-                        variant="light"
-                        size="sm"
-                        className="w-full justify-start text-left"
-                        onClick={() => analyzeData(prompt)}
+                      <button
+                        onClick={() => removeFile(file.id)}
+                        className="p-1 hover:bg-red-500/20 rounded transition-all"
                       >
-                        {prompt}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              </CardBody>
-            </Card>
-          </div>
-        </Tab>
-
-        <Tab key="results" title="Analysis Results">
-          <div className="mt-6">
-            {isAnalyzing && (
-              <Card className="p-8">
-                <CardBody className="p-0 text-center">
-                  <Spinner size="lg" />
-                  <p className="text-gray-600 dark:text-gray-400 mt-4">
-                    Analyzing your data with AI...
-                  </p>
-                </CardBody>
-              </Card>
-            )}
-
-            {analysis && !isAnalyzing && (
-              <div className="space-y-6">
-                {/* Summary */}
-                <Card className="p-6">
-                  <CardBody className="p-0">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                        Analysis Summary
-                      </h3>
-                      <div className="flex space-x-2">
-                        <Button
-                          size="sm"
-                          variant="flat"
-                          onClick={() => exportReport('csv')}
-                          className="bg-[#E93841]/10 text-[#E93841] hover:bg-[#E93841]/20"
-                          startContent={<Download className="w-4 h-4" />}
-                        >
-                          Export CSV
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="flat"
-                          onClick={() => exportReport('pdf')}
-                          className="bg-[#E93841]/10 text-[#E93841] hover:bg-[#E93841]/20"
-                          startContent={<Download className="w-4 h-4" />}
-                        >
-                          Export PDF
-                        </Button>
-                      </div>
+                        <Trash2 className="w-4 h-4 text-red-400" />
+                      </button>
                     </div>
-                    <p className="text-gray-600 dark:text-gray-400">{analysis.summary}</p>
-                  </CardBody>
-                </Card>
-
-                {/* Charts */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <Card className="p-6">
-                    <CardBody className="p-0">
-                      <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Revenue Trend</h4>
-                      <ResponsiveContainer width="100%" height={300}>
-                        <BarChart data={analysis.data}>
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="month" />
-                          <YAxis />
-                          <Tooltip />
-                          <Bar dataKey="revenue" fill="#E93841" />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </CardBody>
-                  </Card>
-
-                  <Card className="p-6">
-                    <CardBody className="p-0">
-                      <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Customer Growth</h4>
-                      <ResponsiveContainer width="100%" height={300}>
-                        <LineChart data={analysis.data}>
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="month" />
-                          <YAxis />
-                          <Tooltip />
-                          <Line type="monotone" dataKey="customers" stroke="#E93841" strokeWidth={3} />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </CardBody>
-                  </Card>
-                </div>
-
-                {/* Insights and Recommendations */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <Card className="p-6">
-                    <CardBody className="p-0">
-                      <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Key Insights</h4>
-                      <ul className="space-y-2">
-                        {analysis.insights.map((insight: string, index: number) => (
-                          <li key={index} className="flex items-start space-x-2">
-                            <div className="w-2 h-2 bg-[#E93841] rounded-full mt-2 flex-shrink-0" />
-                            <span className="text-gray-600 dark:text-gray-400">{insight}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </CardBody>
-                  </Card>
-
-                  <Card className="p-6">
-                    <CardBody className="p-0">
-                      <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Recommendations</h4>
-                      <ul className="space-y-2">
-                        {analysis.recommendations.map((rec: string, index: number) => (
-                          <li key={index} className="flex items-start space-x-2">
-                            <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
-                            <span className="text-gray-600 dark:text-gray-400">{rec}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </CardBody>
-                  </Card>
+                  ))}
                 </div>
               </div>
             )}
 
-            {!analysis && !isAnalyzing && (
-              <Card className="p-8">
-                <CardBody className="p-0 text-center">
-                  <BarChart3 className="mx-auto w-16 h-16 text-gray-400 mb-4" />
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                    No Analysis Yet
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-400">
-                    Upload data files and ask questions to get started with AI-powered insights.
-                  </p>
-                </CardBody>
-              </Card>
-            )}
+            {/* Upload button in modal */}
+            <div className="mt-6 pt-4 border-t border-gray-800">
+              <Button
+                className="w-full bg-gradient-to-r from-[#E93841] to-[#c72d35] text-white font-medium"
+                startContent={<Upload className="w-4 h-4" />}
+                onPress={() => {
+                  setIsFilesModalOpen(false);
+                  openFilePicker();
+                }}
+              >
+                Upload New Files
+              </Button>
+            </div>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
+
+      {/* Drag Overlay */}
+      {isDragActive && (
+        <div className="absolute inset-0 bg-[#E93841]/10 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-none">
+          <div className="bg-gray-900 border-2 border-dashed border-[#E93841] rounded-2xl p-8 text-center">
+            <Upload className="w-12 h-12 mx-auto mb-4 text-[#E93841]" />
+            <p className="text-xl font-semibold text-white">Drop files here</p>
+            <p className="text-gray-400 mt-2">CSV, Excel, PDF, Word, PowerPoint, JSON, TXT</p>
           </div>
-        </Tab>
-      </Tabs>
+        </div>
+      )}
     </div>
   );
 }
