@@ -86,9 +86,45 @@ class GoogleWorkspaceTool:
         if not self.user_context:
             return None
 
-        credential = self.user_context.get_credential(service)
-        if credential:
-            return credential.access_token
+        # Build list of keys to check (prefixed and non-prefixed)
+        keys_to_check = [
+            service,  # e.g., "gmail"
+            f"google_{service}",  # e.g., "google_gmail"
+        ]
+
+        # Map service names to alternate forms
+        service_variants = {
+            "gmail": ["gmail", "google_gmail"],
+            "drive": ["drive", "google_drive", "googledrive"],
+            "sheets": ["sheets", "google_sheets", "googlesheets"],
+            "docs": ["docs", "google_docs", "googledocs"],
+            "calendar": ["calendar", "google_calendar", "googlecalendar"],
+        }
+
+        # Add all variants for this service
+        if service in service_variants:
+            keys_to_check.extend(service_variants[service])
+
+        # Also check if the service itself is a prefixed key (e.g., "google_drive")
+        if service.startswith("google_"):
+            base_service = service[7:]  # Remove "google_" prefix
+            keys_to_check.append(base_service)
+            if base_service in service_variants:
+                keys_to_check.extend(service_variants[base_service])
+
+        # Remove duplicates while preserving order
+        seen = set()
+        unique_keys = []
+        for k in keys_to_check:
+            if k not in seen:
+                seen.add(k)
+                unique_keys.append(k)
+
+        # Try each key
+        for key in unique_keys:
+            credential = self.user_context.get_credential(key)
+            if credential:
+                return credential.access_token
 
         # Fall back to generic Google credential
         google_cred = self.user_context.get_credential("google")
@@ -101,9 +137,35 @@ class GoogleWorkspaceTool:
         """Check if user has connected a specific service."""
         if not self.user_context:
             return False
-        return self.user_context.has_service(service) or self.user_context.has_service(
-            "google"
-        )
+
+        # Build list of keys to check (prefixed and non-prefixed)
+        service_variants = {
+            "gmail": ["gmail", "google_gmail"],
+            "drive": ["drive", "google_drive", "googledrive"],
+            "sheets": ["sheets", "google_sheets", "googlesheets"],
+            "docs": ["docs", "google_docs", "googledocs"],
+            "calendar": ["calendar", "google_calendar", "googlecalendar"],
+        }
+
+        keys_to_check = [service, f"google_{service}"]
+
+        if service in service_variants:
+            keys_to_check.extend(service_variants[service])
+
+        # Also check if the service itself is a prefixed key
+        if service.startswith("google_"):
+            base_service = service[7:]
+            keys_to_check.append(base_service)
+            if base_service in service_variants:
+                keys_to_check.extend(service_variants[base_service])
+
+        # Check if any variant is connected
+        for key in keys_to_check:
+            if self.user_context.has_service(key):
+                return True
+
+        # Fall back to generic Google
+        return self.user_context.has_service("google")
 
     async def _make_request(
         self,

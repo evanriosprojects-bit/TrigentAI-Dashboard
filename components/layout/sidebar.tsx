@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { Button, Tooltip, Divider } from '@heroui/react';
+import { useState, useEffect } from 'react';
+import { Button, Tooltip, Divider, Progress } from '@heroui/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Home, 
   BarChart3, 
@@ -21,11 +22,33 @@ import {
   Rocket,
   Shield,
   Trophy,
-  Rss
+  Rss,
+  AlertTriangle,
+  X,
+  MessageSquare,
+  HelpCircle,
+  ChevronDown,
+  ArrowRight,
+  Zap,
 } from 'lucide-react';
+import { ForgeIcon } from '@/components/builder/forge-icon';
 import { useAppStore, useAuthStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { TrigentLogo } from '@/components/ui/trigent-logo';
+
+// Small Trigent icon for sidebar
+const TrigentIcon = ({ className = '' }: { className?: string }) => (
+  <div className={cn('relative overflow-hidden rounded flex items-center justify-center', className)}>
+    <img 
+      src="/Trigent AI Logo.svg" 
+      alt="Trigent"
+      className="w-full h-full object-contain"
+      onError={(e) => {
+        e.currentTarget.style.display = 'none';
+      }}
+    />
+  </div>
+);
 
 const sidebarSections = [
   {
@@ -37,9 +60,16 @@ const sidebarSections = [
   {
     title: 'Trigent AI Agents',
     items: [
+      { id: 'trigent', label: 'Trigent', icon: TrigentIcon },
       { id: 'bi-agent', label: 'BI Agent', icon: BarChart3 },
       { id: 'ai-agent', label: 'AI Agent', icon: Brain },
       { id: 'gx-agent', label: 'GX Agent', icon: Rocket }
+    ]
+  },
+  {
+    title: 'Forge Studio',
+    items: [
+      { id: 'forge', label: 'Forge Builder', icon: ForgeIcon }
     ]
   },
   {
@@ -62,10 +92,23 @@ const sidebarSections = [
 export function Sidebar() {
   const { activeAgent, setActiveAgent, sidebarCollapsed, setSidebarCollapsed } = useAppStore();
   const { user, getTrialDaysLeft, isTrialExpired } = useAuthStore();
+  const [showTrialCard, setShowTrialCard] = useState(true);
+  const [isTrialExpanded, setIsTrialExpanded] = useState(true);
 
   const trialDaysLeft = getTrialDaysLeft();
   const isExpired = isTrialExpired();
   const isTrialUser = user?.subscription?.type === 'trial';
+  const trialProgress = Math.max(0, Math.min(100, ((14 - trialDaysLeft) / 14) * 100));
+
+  // Auto-collapse trial card after 2 seconds
+  useEffect(() => {
+    if (isTrialUser && !isExpired && showTrialCard) {
+      const timer = setTimeout(() => {
+        setIsTrialExpanded(false);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [isTrialUser, isExpired, showTrialCard]);
 
   const handleMenuItemClick = (itemId: string) => {
     setActiveAgent(itemId);
@@ -182,38 +225,179 @@ export function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="p-4 border-t border-gray-200 dark:border-gray-700 flex-shrink-0">
+      <div className="p-3 border-t border-gray-200 dark:border-gray-700/50 flex-shrink-0">
         {!sidebarCollapsed && (
           <div className="space-y-3">
-            {/* Trial Status */}
-            {isTrialUser && (
-              <div className={`p-2 rounded-lg text-center ${
-                isExpired 
-                  ? 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800' 
-                  : 'bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800'
-              }`}>
-                <p className={`text-xs font-medium ${
-                  isExpired 
-                    ? 'text-red-700 dark:text-red-300' 
-                    : 'text-orange-700 dark:text-orange-300'
-                }`}>
-                  {isExpired ? 'Trial Expired' : `Trial: ${trialDaysLeft} days left`}
-                </p>
-              </div>
+            {/* Trial Status Card - Animated Expand/Collapse */}
+            {isTrialUser && showTrialCard && (
+              <AnimatePresence mode="wait">
+                {isTrialExpanded ? (
+                  // Expanded Trial Card
+                  <motion.div 
+                    key="expanded"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className={cn(
+                      "relative p-4 rounded-xl border overflow-hidden",
+                      isExpired 
+                        ? "bg-red-500/5 border-red-500/20" 
+                        : "bg-orange-500/5 border-orange-500/20"
+                    )}
+                  >
+                    {/* Close button */}
+                    <button
+                      onClick={() => setShowTrialCard(false)}
+                      className="absolute top-2 right-2 p-1 rounded-lg hover:bg-gray-700/50 text-gray-500 hover:text-gray-300 transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                    
+                    {/* Header with icon */}
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className={cn(
+                        "w-8 h-8 rounded-lg flex items-center justify-center",
+                        isExpired ? "bg-red-500/20" : "bg-orange-500/20"
+                      )}>
+                        <AlertTriangle className={cn(
+                          "w-4 h-4",
+                          isExpired ? "text-red-400" : "text-orange-400"
+                        )} />
+                      </div>
+                      <span className={cn(
+                        "text-sm font-semibold",
+                        isExpired ? "text-red-400" : "text-orange-400"
+                      )}>
+                        {isExpired ? 'Trial Expired!' : `${trialDaysLeft} Days Left!`}
+                      </span>
+                    </div>
+                    
+                    {/* Progress bar */}
+                    <div className="mb-3">
+                      <Progress 
+                        size="sm"
+                        value={trialProgress}
+                        className="h-1.5"
+                        classNames={{
+                          indicator: isExpired 
+                            ? "bg-red-500" 
+                            : trialDaysLeft <= 3 
+                              ? "bg-orange-500" 
+                              : "bg-[#9CF35B]",
+                          track: "bg-gray-700"
+                        }}
+                      />
+                    </div>
+                    
+                    {/* Description */}
+                    <p className="text-xs text-gray-400 mb-3 leading-relaxed">
+                      {isExpired 
+                        ? "Upgrade now to continue using all premium features."
+                        : "Select a plan and unlock unlimited premium features."
+                      }
+                    </p>
+                    
+                    {/* CTA Button */}
+                    <Button
+                      size="sm"
+                      className="w-full h-8 bg-[#9CF35B] text-gray-900 font-medium text-xs hover:bg-[#8ae34a]"
+                      endContent={<ArrowRight className="w-3.5 h-3.5" />}
+                      onClick={() => setActiveAgent('settings')}
+                    >
+                      Select plan
+                    </Button>
+                  </motion.div>
+                ) : (
+                  // Collapsed Trial Card - Compact version
+                  <motion.button
+                    key="collapsed"
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    onClick={() => setIsTrialExpanded(true)}
+                    className={cn(
+                      "w-full flex items-center justify-between px-3 py-2.5 rounded-xl border transition-all hover:scale-[1.02]",
+                      isExpired 
+                        ? "bg-red-500/10 border-red-500/30 hover:border-red-500/50" 
+                        : "bg-orange-500/10 border-orange-500/30 hover:border-orange-500/50"
+                    )}
+                  >
+                    <div className="flex items-center gap-2">
+                      <div className={cn(
+                        "w-6 h-6 rounded-md flex items-center justify-center",
+                        isExpired ? "bg-red-500/20" : "bg-orange-500/20"
+                      )}>
+                        <Zap className={cn(
+                          "w-3.5 h-3.5",
+                          isExpired ? "text-red-400" : "text-orange-400"
+                        )} />
+                      </div>
+                      <span className={cn(
+                        "text-sm font-semibold",
+                        isExpired ? "text-red-400" : "text-orange-400"
+                      )}>
+                        {isExpired ? 'Expired' : `${trialDaysLeft} days`}
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      className="h-6 px-2 bg-[#9CF35B] text-gray-900 font-medium text-xs hover:bg-[#8ae34a] min-w-0"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveAgent('settings');
+                      }}
+                    >
+                      Activate
+                    </Button>
+                  </motion.button>
+                )}
+              </AnimatePresence>
             )}
 
             {user?.subscription?.type === 'pro' && (
-              <div className="p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg text-center">
-                <p className="text-xs font-medium text-green-700 dark:text-green-300">
-                  Pro Plan Active
+              <div className="p-3 bg-[#9CF35B]/10 border border-[#9CF35B]/20 rounded-xl text-center">
+                <p className="text-xs font-medium text-[#9CF35B]">
+                  ✨ Pro Plan Active
                 </p>
               </div>
             )}
 
-            <div className="text-xs text-gray-500 dark:text-gray-400 text-center">
-              <p className="mb-1">TrigentAI v1.0</p>
+            {/* Bottom Links */}
+            <div className="space-y-1">
+              <button
+                onClick={() => {}}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700/50 transition-colors text-sm"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Feedback</span>
+              </button>
+              <button
+                onClick={() => setActiveAgent('settings')}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700/50 transition-colors text-sm"
+              >
+                <Settings className="w-4 h-4" />
+                <span>Settings</span>
+              </button>
+              <button
+                onClick={() => {}}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700/50 transition-colors text-sm"
+              >
+                <HelpCircle className="w-4 h-4" />
+                <span>Help Center</span>
+              </button>
             </div>
           </div>
+        )}
+
+        {/* Collapsed state - show icon only */}
+        {sidebarCollapsed && isTrialUser && !isExpired && (
+          <Tooltip content={`${trialDaysLeft} days left in trial`} placement="right">
+            <div className="w-full flex justify-center">
+              <div className="w-10 h-10 rounded-lg bg-orange-500/10 flex items-center justify-center">
+                <AlertTriangle className="w-5 h-5 text-orange-400" />
+              </div>
+            </div>
+          </Tooltip>
         )}
       </div>
     </div>

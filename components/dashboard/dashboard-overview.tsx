@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, Legend } from 'recharts';
 import { useAuthStore, useAppStore } from '@/lib/store';
-import { localDB } from '@/lib/local-db';
+import DatabaseService from '@/lib/database';
 
 const revenueData = [
   { month: 'Jan', revenue: 4000, growth: 10, expenses: 2400 },
@@ -98,17 +98,11 @@ export function DashboardOverview() {
     
     setIsLoading(true);
     try {
-      // Load automations
-      const automations = await localDB.getAutomations(user.id);
+      // Load automations from Supabase
+      const automations = await DatabaseService.getUserAutomations(user.id);
       
-      // Load reports
-      const reports = await localDB.getReports(user.id);
-      
-      // Load social posts
-      const socialPosts = await localDB.getSocialPosts(user.id);
-      
-      // Load uploads
-      const uploads = await localDB.getUploads(user.id);
+      // Load reports from Supabase
+      const reports = await DatabaseService.getUserReports(user.id);
 
       // Calculate real KPIs
       const totalAutomations = automations.length;
@@ -131,8 +125,8 @@ export function DashboardOverview() {
         growthGrowth: 5.3,
         efficiency: Math.min(85 + (totalAutomations * 0.5), 99),
         efficiencyGrowth: 3.1,
-        competitors: uploads.filter((u: any) => u.type === 'csv').length || 5,
-        swotItems: reports.filter((r: any) => r.agent === 'Strategic').length * 4 || 12,
+        competitors: 5,
+        swotItems: reports.filter((r: any) => r.type === 'performance').length * 4 || 12,
         newsArticles: reports.length * 3 || 50
       });
 
@@ -163,13 +157,13 @@ export function DashboardOverview() {
         });
       });
 
-      // Add social post activities
-      socialPosts.slice(0, 1).forEach((post: any) => {
+      // Add report activities
+      reports.slice(0, 1).forEach((report: any) => {
         activities.push({
-          id: `post-${post.id}`,
-          action: `Social Post Created: ${post.topic}`,
-          agent: 'AI Agent',
-          time: getTimeAgo(post.created_at),
+          id: `report-${report.id}`,
+          action: `Report Generated: ${report.name}`,
+          agent: 'BI Agent',
+          time: getTimeAgo(report.created_at),
           status: 'completed',
           type: 'info'
         });

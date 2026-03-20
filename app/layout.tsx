@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from 'next';
+import { GeistSans } from 'geist/font/sans';
+import { GeistMono } from 'geist/font/mono';
 import './globals.css';
 import { Providers } from './providers';
 
@@ -29,7 +31,7 @@ export default function RootLayout({
       <head>
         <link rel="icon" href="/Trigent AI Logo.svg" type="image/svg+xml" />
       </head>
-      <body className="font-sans" suppressHydrationWarning>
+      <body className={`${GeistSans.className} ${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
         <Providers>
           {children}
         </Providers>

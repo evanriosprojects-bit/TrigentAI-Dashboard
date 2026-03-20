@@ -1,7 +1,21 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Sandpack preview: force full-height through the wrapper chain */
+.sandpack-container {
+  height: 100%;
+  width: 100%;
+}
+.sandpack-container > div {
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.sandpack-container iframe {
+  flex: 1;
+  border: none;
+}
 
 :root {
   --bg-primary: #060703;
@@ -19,6 +33,16 @@
     @apply text-gray-100;
     background-color: #060703;
     font-feature-settings: "rlig" 1, "calt" 1;
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
+  }
+  
+  /* Clean Input Styles - No inner borders */
+  input, textarea, select {
+    @apply outline-none ring-0 shadow-none;
+  }
+  
+  input:focus, textarea:focus, select:focus {
+    @apply outline-none ring-0 shadow-none;
   }
 }
 
@@ -44,8 +68,39 @@
     @apply flex items-center px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200;
   }
   
-    .nav-item-active {
+  .nav-item-active {
     @apply bg-[#9CF35B]/10 text-[#9CF35B] border-r-2 border-[#9CF35B];
+  }
+  
+  /* Clean input wrapper - override HeroUI default styles */
+  .clean-input {
+    @apply bg-gray-900/50 border border-gray-800 rounded-xl transition-colors;
+  }
+  
+  .clean-input:hover {
+    @apply border-gray-700;
+  }
+  
+  .clean-input:focus-within {
+    @apply border-[#9CF35B] bg-gray-900/70;
+  }
+  
+  /* Card selection - subtle, no thick borders */
+  .card-selectable {
+    @apply bg-gray-900/50 border border-gray-800 rounded-xl transition-all cursor-pointer;
+  }
+  
+  .card-selectable:hover {
+    @apply border-gray-700 bg-gray-900/70;
+  }
+  
+  .card-selectable.selected {
+    @apply bg-[#9CF35B]/5 border-[#9CF35B]/40;
+  }
+  
+  /* Scrollable form container */
+  .form-scroll-container {
+    @apply max-h-[calc(100vh-280px)] overflow-y-auto pr-2;
   }
 }
 
@@ -109,6 +164,24 @@
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
   }
+}
+
+/* Custom scrollbar for onboarding */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(156, 243, 91, 0.3);
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(156, 243, 91, 0.5);
 }
 
 /* Responsive text sizes */

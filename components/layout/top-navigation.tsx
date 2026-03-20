@@ -8,8 +8,17 @@ import {
   DropdownTrigger, 
   DropdownMenu, 
   DropdownItem,
+  DropdownSection,
   Badge,
-  Switch
+  Switch,
+  Divider,
+  Chip,
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+  Input
 } from '@heroui/react';
 import { 
   Bell, 
@@ -20,27 +29,59 @@ import {
   Settings,
   Crown,
   Clock,
-  Menu
+  Menu,
+  Palette,
+  HelpCircle,
+  Gift,
+  Download,
+  Sparkles,
+  ExternalLink,
+  ArrowRightLeft,
+  ChevronRight,
+  Plus,
+  Check,
+  Building2
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useAuthStore, useAppStore } from '@/lib/store';
-import { WorkspaceSelector } from '@/components/ui/workspace-selector';
+import { useOnboardingStore } from '@/lib/onboarding-store';
+import { useSupabaseAuth } from '@/lib/hooks/use-supabase-auth';
 
 export function TopNavigation() {
   const [notifications] = useState([
     { id: '1', message: 'New report generated', time: '2 min ago' },
     { id: '2', message: 'Automation completed', time: '5 min ago' },
   ]);
+  const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false);
+  const [newWorkspaceName, setNewWorkspaceName] = useState('');
   const { theme, setTheme } = useTheme();
-  const { user, logout, isTrialExpired, getTrialDaysLeft } = useAuthStore();
-  const { sidebarCollapsed, setSidebarCollapsed } = useAppStore();
+  const { user, logout, workspaces, currentWorkspace, setCurrentWorkspace, addWorkspace } = useAuthStore();
+  const { sidebarCollapsed, setSidebarCollapsed, setActiveAgent } = useAppStore();
+  const { resetOnboarding } = useOnboardingStore();
+  const { signOut } = useSupabaseAuth();
+  const { isTrialExpired, getTrialDaysLeft } = useAuthStore();
 
   const trialDaysLeft = getTrialDaysLeft();
   const isExpired = isTrialExpired();
   const isTrialUser = user?.subscription?.type === 'trial';
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    try {
+      // Clear onboarding state
+      resetOnboarding();
+      // Clear auth store
+      logout();
+      // Sign out from Supabase (this also redirects)
+      await signOut();
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Force redirect even if signOut fails
+      window.location.href = '/';
+    }
+  };
+
+  const handleNavigate = (page: string) => {
+    setActiveAgent(page);
   };
 
   return (
@@ -59,9 +100,6 @@ export function TopNavigation() {
             <Menu className="w-5 h-5" />
           </Button>
           
-          <div className="hidden sm:block">
-            <WorkspaceSelector />
-          </div>
           <div className="hidden lg:block">
             <h1 className="text-lg md:text-xl font-medium text-gray-700 dark:text-gray-300">
               Welcome back, {user?.name || 'User'}
@@ -201,42 +239,260 @@ export function TopNavigation() {
             </DropdownMenu>
           </Dropdown>
 
-          {/* User Menu */}
-          <Dropdown>
+          {/* User Menu - Redesigned like reference */}
+          <Dropdown placement="bottom-end">
             <DropdownTrigger>
               <Avatar
                 as="button"
-                className="transition-transform"
+                className="transition-transform ring-2 ring-transparent hover:ring-[#9CF35B]/50"
                 name={user?.name}
                 size="sm"
                 src={user?.avatar}
+                classNames={{
+                  base: "bg-gradient-to-br from-[#9CF35B] to-[#7dc959]",
+                  name: "text-gray-900 font-medium"
+                }}
               />
             </DropdownTrigger>
-            <DropdownMenu aria-label="User Actions">
-              <DropdownItem
-                key="profile"
-                startContent={<User className="w-4 h-4" />}
-              >
-                Profile
-              </DropdownItem>
-              <DropdownItem
-                key="settings"
-                startContent={<Settings className="w-4 h-4" />}
-              >
-                Settings
-              </DropdownItem>
-              <DropdownItem
-                key="logout"
-                color="danger"
-                startContent={<LogOut className="w-4 h-4" />}
-                onClick={handleLogout}
-              >
-                Sign Out
-              </DropdownItem>
+            <DropdownMenu 
+              aria-label="User Actions" 
+              className="w-72 p-0"
+              classNames={{
+                base: "p-0"
+              }}
+            >
+              {/* User Info Header */}
+              <DropdownSection showDivider className="p-0 m-0">
+                <DropdownItem 
+                  key="user-info" 
+                  className="h-auto py-4 px-4 cursor-default hover:bg-transparent"
+                  textValue="User Info"
+                  isReadOnly
+                >
+                  <div className="flex items-center gap-3">
+                    <Avatar
+                      name={user?.name}
+                      size="md"
+                      src={user?.avatar}
+                      classNames={{
+                        base: "bg-gradient-to-br from-[#9CF35B] to-[#7dc959]",
+                        name: "text-gray-900 font-semibold"
+                      }}
+                    />
+                    <div className="flex-1">
+                      <p className="font-semibold text-gray-900 dark:text-white">
+                        {user?.name || 'User'}
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        {user?.email || 'user@trigentai.com'}
+                      </p>
+                    </div>
+                    <Chip size="sm" variant="flat" className="bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 text-[10px]">
+                      Online
+                    </Chip>
+                  </div>
+                </DropdownItem>
+              </DropdownSection>
+
+              {/* Main Actions */}
+              <DropdownSection showDivider>
+                <DropdownItem
+                  key="profile"
+                  startContent={<User className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
+                  endContent={<span className="text-xs text-gray-500 dark:text-gray-400">1</span>}
+                  onClick={() => handleNavigate('settings')}
+                  className="text-gray-800 dark:text-gray-200"
+                >
+                  Your profile
+                </DropdownItem>
+                <DropdownItem
+                  key="appearance"
+                  startContent={<Palette className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
+                  endContent={<span className="text-xs text-gray-500 dark:text-gray-400">2</span>}
+                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                  className="text-gray-800 dark:text-gray-200"
+                >
+                  Appearance
+                </DropdownItem>
+                <DropdownItem
+                  key="settings"
+                  startContent={<Settings className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
+                  endContent={<span className="text-xs text-gray-500 dark:text-gray-400">3</span>}
+                  onClick={() => handleNavigate('settings')}
+                  className="text-gray-800 dark:text-gray-200"
+                >
+                  Settings
+                </DropdownItem>
+                <DropdownItem
+                  key="notifications"
+                  startContent={<Bell className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
+                  endContent={<span className="text-xs text-gray-500 dark:text-gray-400">4</span>}
+                  className="text-gray-800 dark:text-gray-200"
+                >
+                  Notifications
+                </DropdownItem>
+              </DropdownSection>
+
+              {/* Premium Section */}
+              <DropdownSection showDivider>
+                <DropdownItem
+                  key="upgrade"
+                  startContent={<Crown className="w-4 h-4 text-purple-500" />}
+                  endContent={
+                    <Chip size="sm" className="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-[10px]">
+                      20% off
+                    </Chip>
+                  }
+                  className="text-purple-700 dark:text-purple-400"
+                >
+                  Upgrade to Premium
+                </DropdownItem>
+                <DropdownItem
+                  key="referrals"
+                  startContent={<Gift className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
+                  className="text-gray-800 dark:text-gray-200"
+                >
+                  Referrals
+                </DropdownItem>
+              </DropdownSection>
+
+              {/* Help Section */}
+              <DropdownSection showDivider>
+                <DropdownItem
+                  key="whats-new"
+                  startContent={<Sparkles className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
+                  endContent={<ExternalLink className="w-3 h-3 text-gray-500 dark:text-gray-400" />}
+                  className="text-gray-800 dark:text-gray-200"
+                >
+                  What&apos;s new?
+                </DropdownItem>
+                <DropdownItem
+                  key="help"
+                  startContent={<HelpCircle className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
+                  endContent={<ExternalLink className="w-3 h-3 text-gray-500 dark:text-gray-400" />}
+                  className="text-gray-800 dark:text-gray-200"
+                >
+                  Get help?
+                </DropdownItem>
+              </DropdownSection>
+
+              {/* Workspace Switch */}
+              <DropdownSection showDivider>
+                <DropdownItem
+                  key="workspace-header"
+                  className="cursor-default hover:bg-transparent opacity-100"
+                  textValue="Workspaces"
+                  isReadOnly
+                >
+                  <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                    Workspaces
+                  </p>
+                </DropdownItem>
+              </DropdownSection>
+              <DropdownSection showDivider>
+                {workspaces.map((workspace) => (
+                  <DropdownItem
+                    key={`workspace-${workspace.id}`}
+                    startContent={
+                      <div className="w-6 h-6 rounded bg-gradient-to-br from-[#9CF35B] to-[#7dc959] flex items-center justify-center">
+                        <Building2 className="w-3.5 h-3.5 text-gray-900" />
+                      </div>
+                    }
+                    endContent={
+                      currentWorkspace?.id === workspace.id ? (
+                        <Check className="w-4 h-4 text-[#9CF35B]" />
+                      ) : null
+                    }
+                    onClick={() => setCurrentWorkspace(workspace)}
+                    className={`text-gray-800 dark:text-gray-200 ${
+                      currentWorkspace?.id === workspace.id ? 'bg-[#9CF35B]/10' : ''
+                    }`}
+                  >
+                    {workspace.name}
+                  </DropdownItem>
+                ))}
+              </DropdownSection>
+              <DropdownSection showDivider>
+                <DropdownItem
+                  key="add-workspace"
+                  startContent={<Plus className="w-4 h-4 text-[#9CF35B]" />}
+                  onClick={() => setIsWorkspaceModalOpen(true)}
+                  className="text-[#9CF35B]"
+                >
+                  Create new workspace
+                </DropdownItem>
+              </DropdownSection>
+
+              {/* Logout */}
+              <DropdownSection className="m-0">
+                <DropdownItem
+                  key="logout"
+                  startContent={<LogOut className="w-4 h-4 text-red-500" />}
+                  className="text-red-600 dark:text-red-400"
+                  onClick={handleLogout}
+                >
+                  Log out
+                </DropdownItem>
+              </DropdownSection>
             </DropdownMenu>
           </Dropdown>
         </div>
       </div>
+
+      {/* Create Workspace Modal */}
+      <Modal 
+        isOpen={isWorkspaceModalOpen} 
+        onClose={() => setIsWorkspaceModalOpen(false)}
+        classNames={{
+          base: 'bg-white dark:bg-[#0a0b08] border border-gray-200 dark:border-gray-800',
+          header: 'border-b border-gray-200 dark:border-gray-800',
+        }}
+      >
+        <ModalContent>
+          <ModalHeader className="text-gray-900 dark:text-white">
+            Create New Workspace
+          </ModalHeader>
+          <ModalBody>
+            <Input
+              label="Workspace Name"
+              placeholder="Enter workspace name"
+              value={newWorkspaceName}
+              onChange={(e) => setNewWorkspaceName(e.target.value)}
+              classNames={{
+                label: 'text-gray-700 dark:text-gray-300',
+                input: 'text-gray-900 dark:text-white',
+                inputWrapper: 'bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700',
+              }}
+            />
+          </ModalBody>
+          <ModalFooter>
+            <Button 
+              variant="light" 
+              onPress={() => setIsWorkspaceModalOpen(false)}
+              className="text-gray-600 dark:text-gray-400"
+            >
+              Cancel
+            </Button>
+            <Button 
+              className="bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-gray-900 font-medium"
+              onPress={() => {
+                if (newWorkspaceName.trim() && addWorkspace) {
+                  addWorkspace({
+                    id: `ws-${Date.now()}`,
+                    name: newWorkspaceName.trim(),
+                    createdAt: new Date(),
+                  });
+                  setNewWorkspaceName('');
+                  setIsWorkspaceModalOpen(false);
+                }
+              }}
+              isDisabled={!newWorkspaceName.trim()}
+            >
+              Create Workspace
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </header>
   );
 }

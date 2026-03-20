@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react';
 import { Card, CardBody, Button, Input, Progress, Textarea, Switch, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, useDisclosure } from '@heroui/react';
 import { TrendingUp, Target, Users, Globe, Brain, Download, Edit, Plus, CheckCircle, Clock, AlertCircle, Zap, LineChart, Rocket, Award, Star, BarChart2 } from 'lucide-react';
+import { ConnectorDropdown } from '@/components/ui/connector-dropdown';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart as RechartsLineChart, Line } from 'recharts';
-import { localDB } from '@/lib/local-db';
+import { localDB } from '@/lib/local-storage';
 import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
 import { agentThemes } from '@/lib/theme';
@@ -84,7 +85,7 @@ export function GXAgent() {
     
     const updatedData = {
       ...growthData,
-      strategies: [...growthData.strategies, strategy]
+      strategies: [...(growthData.strategies || []), strategy]
     };
     
     await localDB.updateGrowthData(user!.id, updatedData);
@@ -95,7 +96,7 @@ export function GXAgent() {
   const updateStrategy = async (strategyId: string, updates: any) => {
     if (!growthData) return;
     
-    const updatedStrategies = growthData.strategies.map((strategy: any) =>
+    const updatedStrategies = (growthData.strategies || []).map((strategy: any) =>
       strategy.id === strategyId ? { ...strategy, ...updates } : strategy
     );
     
@@ -117,8 +118,8 @@ export function GXAgent() {
         `Business with ${growthData.target}% growth target`,
         {
           currentGrowth: growthData.current_growth,
-          marketReach: growthData.market_reach,
-          activeStrategies: growthData.strategies.filter((s: any) => s.status === 'active').length
+          marketReach: growthData.market_reach || {},
+          activeStrategies: growthData.strategies?.filter((s: any) => s.status === 'active').length || 0
         },
         `Achieve ${growthData.target}% growth`
       );
@@ -163,11 +164,11 @@ export function GXAgent() {
         ['Metric', 'Value'],
         ['Growth Target', `${growthData.target}%`],
         ['Current Growth', `${growthData.current_growth}%`],
-        ['Active Strategies', growthData.strategies.filter((s: any) => s.status === 'active').length],
-        ['Market Reach - Local', `${growthData.market_reach.local}%`],
-        ['Market Reach - Regional', `${growthData.market_reach.regional}%`],
-        ['Market Reach - National', `${growthData.market_reach.national}%`],
-        ['Market Reach - International', `${growthData.market_reach.international}%`],
+        ['Active Strategies', growthData.strategies?.filter((s: any) => s.status === 'active').length || 0],
+        ['Market Reach - Local', `${growthData.market_reach?.local || 0}%`],
+        ['Market Reach - Regional', `${growthData.market_reach?.regional || 0}%`],
+        ['Market Reach - National', `${growthData.market_reach?.national || 0}%`],
+        ['Market Reach - International', `${growthData.market_reach?.international || 0}%`],
       ];
       
       const csv = csvData.map(row => row.join(',')).join('\n');
@@ -192,11 +193,14 @@ export function GXAgent() {
 
   if (!growthData) return null;
 
-  const marketReachData = Object.entries(growthData.market_reach).map(([key, value]) => ({
-    name: key.charAt(0).toUpperCase() + key.slice(1),
-    value: value as number,
-    color: marketReachColors[key as keyof typeof marketReachColors]
-  }));
+  // Safe guard for market_reach data
+  const marketReachData = growthData.market_reach && typeof growthData.market_reach === 'object'
+    ? Object.entries(growthData.market_reach).map(([key, value]) => ({
+        name: key.charAt(0).toUpperCase() + key.slice(1),
+        value: value as number,
+        color: marketReachColors[key as keyof typeof marketReachColors]
+      }))
+    : [];
 
   const progressToTarget = (growthData.current_growth / growthData.target) * 100;
 
@@ -215,7 +219,8 @@ export function GXAgent() {
             Growth Intelligence & Strategic Planning
           </p>
         </div>
-        <div className="flex space-x-2">
+        <div className="flex items-center space-x-2">
+          <ConnectorDropdown />
           <Button
             variant="light"
             startContent={<Download className="w-4 h-4" />}
@@ -486,7 +491,7 @@ export function GXAgent() {
           </div>
           
           <div className="space-y-3">
-            {growthData.recommendations.map((recommendation: string, index: number) => (
+            {(growthData.recommendations || []).map((recommendation: string, index: number) => (
               <div key={index} className="flex items-start space-x-3 p-3 bg-[#92DE6D]/10 rounded-lg">
                 <div className="w-6 h-6 bg-[#92DE6D]/20 text-[#92DE6D] rounded-full flex items-center justify-center text-sm font-medium flex-shrink-0 mt-0.5">
                   {index + 1}

@@ -1,591 +1,541 @@
-import { 
-  collection, 
-  doc, 
-  getDoc, 
-  getDocs, 
-  addDoc, 
-  setDoc, 
-  updateDoc, 
-  deleteDoc,
-  query, 
-  where, 
-  orderBy, 
-  limit,
-  startAfter,
-  Timestamp,
-  serverTimestamp,
-  writeBatch,
-  DocumentData,
-  QueryConstraint
-} from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import { supabase } from './supabase';
+import type { UserRow, WorkspaceRow, AutomationRow, ReportRow } from './supabase';
 
-// Import Firebase instances - these will be undefined on server-side
-let db: any;
-let storage: any;
+// Type-safe wrapper for database operations (bypasses strict typing from generated types)
+const db = supabase as any;
 
-// Dynamically import Firebase on client-side only
-if (typeof window !== 'undefined') {
-  import('./firebase').then((firebase) => {
-    db = firebase.db;
-    storage = firebase.storage;
-  });
-}
+// Type exports for compatibility
+export type User = UserRow;
+export type Workspace = WorkspaceRow;
+export type Automation = AutomationRow;
+export type Report = ReportRow;
 
-// Type Definitions
-export interface User {
-  id: string;
-  email: string;
-  displayName: string;
-  photoURL?: string;
-  provider: 'google' | 'microsoft' | 'email' | 'guest';
-  subscription: {
-    plan: 'trial' | 'free' | 'pro' | 'business' | 'enterprise';
-    status: 'active' | 'cancelled' | 'expired';
-    startDate: Date;
-    endDate: Date;
-    trialEndsAt?: Date;
-  };
-  preferences: {
-    theme: 'light' | 'dark' | 'system';
-    defaultWorkspace?: string;
-    notifications: boolean;
-  };
-  usage: {
-    apiCalls: number;
-    storageUsed: number;
-    lastReset: Date;
-  };
-  createdAt: Date;
-  updatedAt: Date;
-  lastLoginAt: Date;
-}
+// Helper to check if error is a "relation does not exist" error
+const isTableMissingError = (error: any): boolean => {
+  return error?.code === '42P01' || 
+         error?.message?.includes('relation') || 
+         error?.message?.includes('does not exist');
+};
 
-export interface Workspace {
-  id: string;
-  name: string;
-  description?: string;
-  ownerId: string;
-  icon?: string;
-  color?: string;
-  aiInstructions?: string;
-  settings: {
-    visibility: 'private' | 'team' | 'public';
-    defaultAgentMode?: 'BI' | 'AI' | 'GX';
-  };
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface Automation {
-  id: string;
-  userId: string;
-  workspaceId?: string;
-  name: string;
-  description?: string;
-  type: 'social_media' | 'email' | 'report' | 'data_sync' | 'custom';
-  status: 'active' | 'paused' | 'completed' | 'failed';
-  stats: {
-    totalRuns: number;
-    successfulRuns: number;
-    failedRuns: number;
-    lastRun?: Date;
-    nextRun?: Date;
-  };
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface Report {
-  id: string;
-  userId: string;
-  workspaceId?: string;
-  name: string;
-  type: 'sales' | 'revenue' | 'performance' | 'custom';
-  dateRange: {
-    start: Date;
-    end: Date;
-  };
-  data: {
-    metrics: Record<string, number>;
-    insights: Array<string>;
-  };
-  status: 'generating' | 'completed' | 'failed';
-  createdAt: Date;
-}
-
-// Database Helper Class
+// Database Service Class for Supabase
 export class DatabaseService {
   // ========================================
   // USER OPERATIONS
   // ========================================
   
-  static async createUser(userId: string, userData: Partial<User>) {
-    const userRef = doc(db, 'users', userId);
-    const defaultData: Partial<User> = {
-      subscription: {
-        plan: 'trial',
-        status: 'active',
-        startDate: new Date(),
-        endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        trialEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      },
-      preferences: {
-        theme: 'dark',
-        notifications: true,
-      },
-      usage: {
-        apiCalls: 0,
-        storageUsed: 0,
-        lastReset: new Date(),
-      },
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      lastLoginAt: new Date(),
-    };
-    
-    await setDoc(userRef, {
-      ...defaultData,
-      ...userData,
-      id: userId,
-    });
-    
-    return userId;
-  }
-  
-  static async getUser(userId: string): Promise<User | null> {
-    const userRef = doc(db, 'users', userId);
-    const userSnap = await getDoc(userRef);
-    
-    if (userSnap.exists()) {
-      return { id: userSnap.id, ...userSnap.data() } as User;
+  static async createUser(userId: string, userData: Partial<UserRow>) {
+    try {
+      // First check if user already exists (created by database trigger)
+      const existingUser = await this.getUser(userId);
+      if (existingUser) {
+        console.log('User profile already exists (created by database trigger)');
+        return existingUser;
+      }
+      
+      // Only insert basic user data - Supabase auth trigger should handle this
+      // This is a fallback in case the trigger doesn't fire
+      // Note: id directly references auth.users(id) per 002_fixed_schema.sql
+      const insertData: Record<string, any> = {
+        id: userId, // This is the Supabase auth user ID which matches auth.uid()
+        email: userData.email,
+      };
+      
+      // Only add optional fields if they have values
+      if (userData.avatar_url) insertData.avatar_url = userData.avatar_url;
+      if (userData.display_name) insertData.display_name = userData.display_name;
+      if (userData.full_name) insertData.full_name = userData.full_name;
+      
+      const { data, error } = await db
+        .from('users')
+        .insert(insertData)
+        .select()
+        .single();
+      
+      if (error) {
+        if (isTableMissingError(error)) {
+          console.warn('Users table does not exist yet. Using local storage fallback.');
+          return null;
+        }
+        // If user already exists (duplicate key), just fetch and return
+        if (error.code === '23505') {
+          console.log('User already exists, fetching profile...');
+          return await this.getUser(userId);
+        }
+        // RLS error - user might be created by trigger, just try to fetch
+        // This is expected behavior when the database trigger creates the user first
+        if (error.message?.includes('row-level security')) {
+          console.log('ℹ️ RLS policy blocked insert - checking if user was created by trigger...');
+          const user = await this.getUser(userId);
+          if (user) {
+            console.log('✅ User profile found (created by database trigger)');
+            return user;
+          }
+          // If user still not found, the trigger may not be set up - log but don't throw
+          console.warn('User not found after RLS error. Ensure the handle_new_user trigger is set up.');
+          return null;
+        }
+        throw error;
+      }
+      return data;
+    } catch (error: any) {
+      // Only log non-empty errors
+      if (error && Object.keys(error).length > 0) {
+        console.error('Error creating user:', error?.message || error);
+      }
+      return null;
     }
-    return null;
   }
   
-  static async updateUser(userId: string, data: Partial<User>) {
-    const userRef = doc(db, 'users', userId);
-    await updateDoc(userRef, {
-      ...data,
-      updatedAt: serverTimestamp(),
-    });
+  static async getUser(userId: string): Promise<UserRow | null> {
+    try {
+      const { data, error } = await db
+        .from('users')
+        .select('*')
+        .eq('id', userId)
+        .single();
+      
+      if (error) {
+        if (error.code === 'PGRST116' || isTableMissingError(error)) {
+          return null;
+        }
+        throw error;
+      }
+      return data as UserRow | null;
+    } catch (error) {
+      console.error('Error getting user:', error);
+      return null;
+    }
+  }
+  
+  static async updateUser(userId: string, updateData: Partial<UserRow>) {
+    try {
+      // First try to update the existing user
+      const { data: updateResult, error: updateError } = await db
+        .from('users')
+        .update({
+          ...updateData,
+          updated_at: new Date().toISOString(),
+        } as any)
+        .eq('id', userId)
+        .select()
+        .single();
+      
+      // If update succeeded, return
+      if (updateResult) {
+        console.log('✅ User profile updated in Supabase');
+        return updateResult;
+      }
+      
+      // If no rows were updated (user doesn't exist), create them using upsert
+      if (updateError?.code === 'PGRST116' || !updateResult) {
+        console.log('ℹ️ User not found, creating new profile...');
+        return await this.upsertUser(userId, updateData);
+      }
+      
+      if (updateError && !isTableMissingError(updateError)) {
+        throw updateError;
+      }
+      
+      return null;
+    } catch (error: any) {
+      console.error('Error updating user:', error?.message || error);
+      // Fallback: try upsert
+      return await this.upsertUser(userId, updateData);
+    }
+  }
+
+  // Upsert user (insert or update) - handles case when user doesn't exist
+  static async upsertUser(userId: string, userData: Partial<UserRow>) {
+    try {
+      const { data, error } = await db
+        .from('users')
+        .upsert({
+          id: userId,
+          email: userData.email || '',
+          display_name: userData.display_name || userData.email?.split('@')[0] || 'User',
+          avatar_url: userData.avatar_url,
+          full_name: userData.full_name,
+          role: userData.role,
+          provider: userData.provider || 'email',
+          subscription: userData.subscription || {
+            plan: 'free',
+            status: 'active',
+            start_date: new Date().toISOString(),
+            end_date: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+          },
+          preferences: userData.preferences || {
+            theme: 'dark',
+            notifications: true,
+          },
+          onboarding_completed: userData.onboarding_completed || false,
+          updated_at: new Date().toISOString(),
+        } as any, {
+          onConflict: 'id',
+        })
+        .select()
+        .single();
+      
+      if (error) {
+        if (isTableMissingError(error)) {
+          console.warn('Users table does not exist yet.');
+          return null;
+        }
+        throw error;
+      }
+      
+      console.log('✅ User profile upserted in Supabase');
+      return data;
+    } catch (error: any) {
+      console.error('Error upserting user:', error?.message || error);
+      return null;
+    }
   }
   
   static async updateLastLogin(userId: string) {
-    const userRef = doc(db, 'users', userId);
-    await updateDoc(userRef, {
-      lastLoginAt: serverTimestamp(),
-    });
+    try {
+      const { error } = await db
+        .from('users')
+        .update({ last_login_at: new Date().toISOString() })
+        .eq('id', userId);
+      
+      if (error && !isTableMissingError(error)) throw error;
+    } catch (error) {
+      console.error('Error updating last login:', error);
+    }
+  }
+
+  static async completeOnboarding(userId: string) {
+    try {
+      const { error } = await db
+        .from('users')
+        .update({ 
+          onboarding_completed: true,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', userId);
+      
+      if (error && !isTableMissingError(error)) throw error;
+    } catch (error) {
+      console.error('Error completing onboarding:', error);
+    }
   }
   
   // ========================================
   // WORKSPACE OPERATIONS
   // ========================================
   
-  static async createWorkspace(userId: string, workspaceData: Partial<Workspace>) {
-    const workspacesRef = collection(db, 'workspaces');
-    const docRef = await addDoc(workspacesRef, {
-      ...workspaceData,
-      ownerId: userId,
-      settings: workspaceData.settings || {
-        visibility: 'private',
-      },
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    
-    return docRef.id;
-  }
-  
-  static async getUserWorkspaces(userId: string): Promise<Workspace[]> {
-    const workspacesRef = collection(db, 'workspaces');
-    const q = query(
-      workspacesRef,
-      where('ownerId', '==', userId),
-      orderBy('createdAt', 'desc')
-    );
-    
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Workspace));
-  }
-  
-  static async getWorkspace(workspaceId: string): Promise<Workspace | null> {
-    const workspaceRef = doc(db, 'workspaces', workspaceId);
-    const workspaceSnap = await getDoc(workspaceRef);
-    
-    if (workspaceSnap.exists()) {
-      return { id: workspaceSnap.id, ...workspaceSnap.data() } as Workspace;
+  static async createWorkspace(userId: string, workspaceData: Partial<WorkspaceRow>) {
+    try {
+      const { data, error } = await db
+        .from('workspaces')
+        .insert({
+          owner_id: userId,
+          name: workspaceData.name || 'My Workspace',
+          type: workspaceData.type || 'personal',
+          location: workspaceData.location || { market: 'local' },
+          goals: workspaceData.goals || [],
+          stage: workspaceData.stage || 'idea',
+          settings: workspaceData.settings || { visibility: 'private' },
+          ...workspaceData,
+        })
+        .select()
+        .single();
+      
+      if (error) {
+        if (isTableMissingError(error)) {
+          console.warn('Workspaces table does not exist yet.');
+          return null;
+        }
+        throw error;
+      }
+      return data;
+    } catch (error) {
+      console.error('Error creating workspace:', error);
+      return null;
     }
-    return null;
   }
   
-  static async updateWorkspace(workspaceId: string, data: Partial<Workspace>) {
-    const workspaceRef = doc(db, 'workspaces', workspaceId);
-    await updateDoc(workspaceRef, {
-      ...data,
-      updatedAt: serverTimestamp(),
-    });
+  static async getUserWorkspaces(userId: string): Promise<WorkspaceRow[]> {
+    try {
+      const { data, error } = await db
+        .from('workspaces')
+        .select('*')
+        .eq('owner_id', userId)
+        .order('created_at', { ascending: false });
+      
+      if (error) {
+        if (isTableMissingError(error)) {
+          return [];
+        }
+        throw error;
+      }
+      return data || [];
+    } catch (error) {
+      console.error('Error getting workspaces:', error);
+      return [];
+    }
+  }
+  
+  static async getWorkspace(workspaceId: string): Promise<WorkspaceRow | null> {
+    try {
+      const { data, error } = await db
+        .from('workspaces')
+        .select('*')
+        .eq('id', workspaceId)
+        .single();
+      
+      if (error) {
+        if (error.code === 'PGRST116' || isTableMissingError(error)) {
+          return null;
+        }
+        throw error;
+      }
+      return data;
+    } catch (error) {
+      console.error('Error getting workspace:', error);
+      return null;
+    }
+  }
+  
+  static async updateWorkspace(workspaceId: string, data: Partial<WorkspaceRow>) {
+    try {
+      const { error } = await db
+        .from('workspaces')
+        .update({
+          ...data,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', workspaceId);
+      
+      if (error && !isTableMissingError(error)) throw error;
+    } catch (error) {
+      console.error('Error updating workspace:', error);
+    }
   }
   
   static async deleteWorkspace(workspaceId: string) {
-    const workspaceRef = doc(db, 'workspaces', workspaceId);
-    await deleteDoc(workspaceRef);
+    try {
+      const { error } = await db
+        .from('workspaces')
+        .delete()
+        .eq('id', workspaceId);
+      
+      if (error && !isTableMissingError(error)) throw error;
+    } catch (error) {
+      console.error('Error deleting workspace:', error);
+    }
   }
   
   // ========================================
   // AUTOMATION OPERATIONS
   // ========================================
   
-  static async createAutomation(userId: string, automationData: Partial<Automation>) {
-    const automationsRef = collection(db, 'automations');
-    const docRef = await addDoc(automationsRef, {
-      ...automationData,
-      userId,
-      status: automationData.status || 'active',
-      stats: automationData.stats || {
-        totalRuns: 0,
-        successfulRuns: 0,
-        failedRuns: 0,
-      },
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    
-    return docRef.id;
-  }
-  
-  static async getUserAutomations(userId: string, status?: string): Promise<Automation[]> {
-    const automationsRef = collection(db, 'automations');
-    const constraints: QueryConstraint[] = [
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc')
-    ];
-    
-    if (status) {
-      constraints.splice(1, 0, where('status', '==', status));
+  static async createAutomation(userId: string, automationData: Partial<AutomationRow>) {
+    try {
+      const { data, error } = await db
+        .from('automations')
+        .insert({
+          user_id: userId,
+          name: automationData.name || 'New Automation',
+          type: automationData.type || 'custom',
+          status: automationData.status || 'active',
+          stats: automationData.stats || {
+            total_runs: 0,
+            successful_runs: 0,
+            failed_runs: 0,
+          },
+          ...automationData,
+        })
+        .select()
+        .single();
+      
+      if (error) {
+        if (isTableMissingError(error)) {
+          console.warn('Automations table does not exist yet.');
+          return null;
+        }
+        throw error;
+      }
+      return data;
+    } catch (error) {
+      console.error('Error creating automation:', error);
+      return null;
     }
-    
-    const q = query(automationsRef, ...constraints);
-    const snapshot = await getDocs(q);
-    
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Automation));
   }
   
-  static async updateAutomation(automationId: string, data: Partial<Automation>) {
-    const automationRef = doc(db, 'automations', automationId);
-    await updateDoc(automationRef, {
-      ...data,
-      updatedAt: serverTimestamp(),
-    });
+  static async getUserAutomations(userId: string, status?: string): Promise<AutomationRow[]> {
+    try {
+      let query = supabase
+        .from('automations')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+      
+      if (status) {
+        query = query.eq('status', status);
+      }
+      
+      const { data, error } = await query;
+      
+      if (error) {
+        if (isTableMissingError(error)) {
+          return [];
+        }
+        throw error;
+      }
+      return data || [];
+    } catch (error) {
+      console.error('Error getting automations:', error);
+      return [];
+    }
+  }
+  
+  static async updateAutomation(automationId: string, data: Partial<AutomationRow>) {
+    try {
+      const { error } = await db
+        .from('automations')
+        .update({
+          ...data,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', automationId);
+      
+      if (error && !isTableMissingError(error)) throw error;
+    } catch (error) {
+      console.error('Error updating automation:', error);
+    }
   }
   
   static async deleteAutomation(automationId: string) {
-    const automationRef = doc(db, 'automations', automationId);
-    await deleteDoc(automationRef);
+    try {
+      const { error } = await db
+        .from('automations')
+        .delete()
+        .eq('id', automationId);
+      
+      if (error && !isTableMissingError(error)) throw error;
+    } catch (error) {
+      console.error('Error deleting automation:', error);
+    }
   }
   
   // ========================================
   // REPORT OPERATIONS
   // ========================================
   
-  static async createReport(userId: string, reportData: Partial<Report>) {
-    const reportsRef = collection(db, 'reports');
-    const docRef = await addDoc(reportsRef, {
-      ...reportData,
-      userId,
-      status: 'generating',
-      createdAt: serverTimestamp(),
-    });
-    
-    return docRef.id;
-  }
-  
-  static async getUserReports(userId: string, reportType?: string): Promise<Report[]> {
-    const reportsRef = collection(db, 'reports');
-    const constraints: QueryConstraint[] = [
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc'),
-      limit(20)
-    ];
-    
-    if (reportType) {
-      constraints.splice(1, 0, where('type', '==', reportType));
+  static async createReport(userId: string, reportData: Partial<ReportRow>) {
+    try {
+      const { data, error } = await db
+        .from('reports')
+        .insert({
+          user_id: userId,
+          name: reportData.name || 'New Report',
+          type: reportData.type || 'custom',
+          status: 'generating',
+          date_range: reportData.date_range || {
+            start: new Date().toISOString(),
+            end: new Date().toISOString(),
+          },
+          data: reportData.data || { metrics: {}, insights: [] },
+          ...reportData,
+        })
+        .select()
+        .single();
+      
+      if (error) {
+        if (isTableMissingError(error)) {
+          console.warn('Reports table does not exist yet.');
+          return null;
+        }
+        throw error;
+      }
+      return data;
+    } catch (error) {
+      console.error('Error creating report:', error);
+      return null;
     }
-    
-    const q = query(reportsRef, ...constraints);
-    const snapshot = await getDocs(q);
-    
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Report));
   }
   
-  static async updateReport(reportId: string, data: Partial<Report>) {
-    const reportRef = doc(db, 'reports', reportId);
-    await updateDoc(reportRef, data);
-  }
-  
-  // ========================================
-  // SWOT ANALYSIS OPERATIONS
-  // ========================================
-  
-  static async createSwotAnalysis(userId: string, swotData: any) {
-    const swotRef = collection(db, 'swot_analyses');
-    const docRef = await addDoc(swotRef, {
-      ...swotData,
-      userId,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    
-    return docRef.id;
-  }
-  
-  static async getUserSwotAnalyses(userId: string) {
-    const swotRef = collection(db, 'swot_analyses');
-    const q = query(
-      swotRef,
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc')
-    );
-    
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  }
-  
-  // ========================================
-  // COMPETITIVE ANALYSIS OPERATIONS
-  // ========================================
-  
-  static async createCompetitiveAnalysis(userId: string, analysisData: any) {
-    const analysisRef = collection(db, 'competitive_analyses');
-    const docRef = await addDoc(analysisRef, {
-      ...analysisData,
-      userId,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    
-    return docRef.id;
-  }
-  
-  static async getUserCompetitiveAnalyses(userId: string) {
-    const analysisRef = collection(db, 'competitive_analyses');
-    const q = query(
-      analysisRef,
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc')
-    );
-    
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  }
-  
-  // ========================================
-  // GROWTH STRATEGY OPERATIONS
-  // ========================================
-  
-  static async createGrowthStrategy(userId: string, strategyData: any) {
-    const strategyRef = collection(db, 'growth_strategies');
-    const docRef = await addDoc(strategyRef, {
-      ...strategyData,
-      userId,
-      status: strategyData.status || 'draft',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    
-    return docRef.id;
-  }
-  
-  static async getUserGrowthStrategies(userId: string) {
-    const strategyRef = collection(db, 'growth_strategies');
-    const q = query(
-      strategyRef,
-      where('userId', '==', userId),
-      orderBy('priority', 'desc')
-    );
-    
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  }
-  
-  // ========================================
-  // SOCIAL CONTENT OPERATIONS
-  // ========================================
-  
-  static async createSocialContent(userId: string, contentData: any) {
-    const contentRef = collection(db, 'social_content');
-    const docRef = await addDoc(contentRef, {
-      ...contentData,
-      userId,
-      status: 'generating',
-      createdAt: serverTimestamp(),
-    });
-    
-    return docRef.id;
-  }
-  
-  static async getUserSocialContent(userId: string, platform?: string) {
-    const contentRef = collection(db, 'social_content');
-    const constraints: QueryConstraint[] = [
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc'),
-      limit(20)
-    ];
-    
-    if (platform) {
-      constraints.splice(1, 0, where('platform', '==', platform));
+  static async getUserReports(userId: string, reportType?: string): Promise<ReportRow[]> {
+    try {
+      let query = supabase
+        .from('reports')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      
+      if (reportType) {
+        query = query.eq('type', reportType);
+      }
+      
+      const { data, error } = await query;
+      
+      if (error) {
+        if (isTableMissingError(error)) {
+          return [];
+        }
+        throw error;
+      }
+      return data || [];
+    } catch (error) {
+      console.error('Error getting reports:', error);
+      return [];
     }
-    
-    const q = query(contentRef, ...constraints);
-    const snapshot = await getDocs(q);
-    
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   }
   
-  static async updateSocialContent(contentId: string, data: any) {
-    const contentRef = doc(db, 'social_content', contentId);
-    await updateDoc(contentRef, data);
-  }
-  
-  // ========================================
-  // NOTIFICATION OPERATIONS
-  // ========================================
-  
-  static async createNotification(userId: string, notificationData: any) {
-    const notifRef = collection(db, 'notifications');
-    const docRef = await addDoc(notifRef, {
-      ...notificationData,
-      userId,
-      read: false,
-      createdAt: serverTimestamp(),
-    });
-    
-    return docRef.id;
-  }
-  
-  static async getUserNotifications(userId: string, unreadOnly = false) {
-    const notifRef = collection(db, 'notifications');
-    const constraints: QueryConstraint[] = [
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc'),
-      limit(50)
-    ];
-    
-    if (unreadOnly) {
-      constraints.splice(1, 0, where('read', '==', false));
+  static async updateReport(reportId: string, data: Partial<ReportRow>) {
+    try {
+      const { error } = await db
+        .from('reports')
+        .update(data)
+        .eq('id', reportId);
+      
+      if (error && !isTableMissingError(error)) throw error;
+    } catch (error) {
+      console.error('Error updating report:', error);
     }
-    
-    const q = query(notifRef, ...constraints);
-    const snapshot = await getDocs(q);
-    
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   }
   
-  static async markNotificationAsRead(notificationId: string) {
-    const notifRef = doc(db, 'notifications', notificationId);
-    await updateDoc(notifRef, {
-      read: true,
-      readAt: serverTimestamp(),
+  static async deleteReport(reportId: string) {
+    try {
+      const { error } = await db
+        .from('reports')
+        .delete()
+        .eq('id', reportId);
+      
+      if (error && !isTableMissingError(error)) throw error;
+    } catch (error) {
+      console.error('Error deleting report:', error);
+    }
+  }
+
+  // ========================================
+  // INITIALIZE NEW USER
+  // ========================================
+  
+  static async initializeNewUser(userId: string, userData: {
+    email: string;
+    displayName: string;
+    photoURL?: string;
+    provider: 'google' | 'microsoft' | 'email' | 'apple';
+  }) {
+    // Create user profile
+    const user = await this.createUser(userId, {
+      email: userData.email,
+      display_name: userData.displayName,
+      avatar_url: userData.photoURL,
+      provider: userData.provider,
     });
-  }
-  
-  // ========================================
-  // STORAGE OPERATIONS
-  // ========================================
-  
-  static async uploadFile(
-    path: string,
-    file: File | Blob,
-    metadata?: any
-  ): Promise<string> {
-    const storageRef = ref(storage, path);
-    const snapshot = await uploadBytes(storageRef, file, metadata);
-    const downloadURL = await getDownloadURL(snapshot.ref);
-    return downloadURL;
-  }
-  
-  static async uploadUserProfileImage(userId: string, file: File): Promise<string> {
-    const path = `users/${userId}/profile/${Date.now()}_${file.name}`;
-    return this.uploadFile(path, file, { contentType: file.type });
-  }
-  
-  static async uploadSocialMediaImage(userId: string, contentId: string, file: File): Promise<string> {
-    const path = `social-content/${userId}/${contentId}/${Date.now()}_${file.name}`;
-    return this.uploadFile(path, file, { contentType: file.type });
-  }
-  
-  static async deleteFile(path: string): Promise<void> {
-    const storageRef = ref(storage, path);
-    await deleteObject(storageRef);
-  }
-  
-  // ========================================
-  // BATCH OPERATIONS
-  // ========================================
-  
-  static async initializeNewUser(userId: string, userData: Partial<User>) {
-    const batch = writeBatch(db);
-    
-    // Create user document
-    const userRef = doc(db, 'users', userId);
-    batch.set(userRef, {
-      ...userData,
-      id: userId,
-      subscription: {
-        plan: 'trial',
-        status: 'active',
-        startDate: serverTimestamp(),
-        endDate: Timestamp.fromDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
-        trialEndsAt: Timestamp.fromDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
-      },
-      preferences: {
-        theme: 'dark',
-        notifications: true,
-      },
-      usage: {
-        apiCalls: 0,
-        storageUsed: 0,
-        lastReset: serverTimestamp(),
-      },
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      lastLoginAt: serverTimestamp(),
-    });
-    
+
     // Create default workspace
-    const workspaceRef = doc(collection(db, 'workspaces'));
-    batch.set(workspaceRef, {
+    const workspace = await this.createWorkspace(userId, {
       name: 'My Workspace',
-      description: 'Default workspace',
-      ownerId: userId,
-      settings: {
-        visibility: 'private',
-      },
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      description: 'Your default workspace',
+      type: 'personal',
     });
-    
-    // Create subscription
-    const subscriptionRef = doc(db, 'subscriptions', userId);
-    batch.set(subscriptionRef, {
-      userId,
-      plan: 'trial',
-      status: 'active',
-      trialEndsAt: Timestamp.fromDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
-      features: {
-        maxWorkspaces: 1,
-        maxTeamMembers: 1,
-        apiCallsPerMonth: 1000,
-        storageGB: 5,
-        customDomain: false,
-        whiteLabel: false,
-      },
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    
-    await batch.commit();
-    return workspaceRef.id;
+
+    return { user, workspace };
   }
 }
 

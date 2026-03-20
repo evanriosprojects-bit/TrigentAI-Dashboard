@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardBody, Button, Textarea, Chip, Switch } from '@heroui/react';
 import { Sparkles, Wand2, Image as ImageIcon, Copy, Download, Share2, Check, History, Trash2 } from 'lucide-react';
 import { googleAIService } from '@/lib/google-ai-service';
-import { localDB } from '@/lib/local-db';
+import { localDB } from '@/lib/local-storage';
 import { useAuthStore } from '@/lib/store';
 
 export function SocialMediaGenerator() {

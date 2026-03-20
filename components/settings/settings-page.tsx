@@ -1,15 +1,18 @@
 'use client';
 
-import { useState } from 'react';
-import { Card, CardBody, Button, Input, Switch, Tabs, Tab, Select, SelectItem, Avatar, Chip } from '@heroui/react';
-import { User, Lock, Bell, Palette, Database, Key, Shield, Download, Upload, Trash2, Crown, Clock, CheckCircle, Zap } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Card, CardBody, Button, Input, Switch, Tabs, Tab, Select, SelectItem, Avatar, Chip, Textarea } from '@heroui/react';
+import { User, Lock, Bell, Palette, Database, Key, Shield, Download, Upload, Trash2, Crown, Clock, CheckCircle, Zap, Camera, X, Plus, Globe, MapPin, Linkedin, Github, Twitter, Link as LinkIcon, Image as ImageIcon } from 'lucide-react';
 import { useAuthStore, useAppStore } from '@/lib/store';
 import { useTheme } from 'next-themes';
 import { geminiService } from '@/lib/gemini';
 
 export function SettingsPage() {
-  const { user, mode, setMode, logout, isTrialExpired, getTrialDaysLeft, updateSubscription } = useAuthStore();
+  const { user, logout, isTrialExpired, getTrialDaysLeft, updateSubscription } = useAuthStore();
   const { theme, setTheme } = useTheme();
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  
   const [notifications, setNotifications] = useState({
     email: true,
     push: false,
@@ -19,9 +22,23 @@ export function SettingsPage() {
   const [profile, setProfile] = useState({
     name: user?.name || '',
     email: user?.email || '',
+    username: user?.name?.toLowerCase().replace(/\s+/g, '') || '',
     company: '',
-    role: ''
+    role: '',
+    bio: '',
+    website: '',
+    location: '',
+    timezone: 'America/New_York'
   });
+  const [skills, setSkills] = useState<string[]>(['Marketing', 'Analytics', 'AI']);
+  const [newSkill, setNewSkill] = useState('');
+  const [socialLinks, setSocialLinks] = useState({
+    linkedin: '',
+    github: '',
+    twitter: '',
+    website: ''
+  });
+  const [coverImage, setCoverImage] = useState<string | null>(null);
   const [apiKeys, setApiKeys] = useState({
     gemini: '',
     nanoBanana: '',
@@ -75,7 +92,7 @@ export function SettingsPage() {
     // Export user data
     const userData = {
       profile,
-      settings: { notifications, theme, mode },
+      settings: { notifications, theme },
       timestamp: new Date().toISOString()
     };
     
@@ -94,6 +111,39 @@ export function SettingsPage() {
       logout();
     }
   };
+
+  const handleAddSkill = () => {
+    if (newSkill.trim() && !skills.includes(newSkill.trim())) {
+      setSkills([...skills, newSkill.trim()]);
+      setNewSkill('');
+    }
+  };
+
+  const handleRemoveSkill = (skillToRemove: string) => {
+    setSkills(skills.filter(s => s !== skillToRemove));
+  };
+
+  const handleCoverImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        setCoverImage(event.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const timezones = [
+    { key: 'America/New_York', label: 'Eastern Time (ET)' },
+    { key: 'America/Chicago', label: 'Central Time (CT)' },
+    { key: 'America/Denver', label: 'Mountain Time (MT)' },
+    { key: 'America/Los_Angeles', label: 'Pacific Time (PT)' },
+    { key: 'Europe/London', label: 'London (GMT)' },
+    { key: 'Europe/Paris', label: 'Paris (CET)' },
+    { key: 'Asia/Tokyo', label: 'Tokyo (JST)' },
+    { key: 'Asia/Singapore', label: 'Singapore (SGT)' },
+  ];
 
   return (
     <div className="space-y-6">
@@ -223,112 +273,340 @@ export function SettingsPage() {
           </Card>
         </Tab>
 
-        {/* Profile Tab */}
+        {/* Profile Tab - Connext-inspired Design */}
         <Tab key="profile" title="Profile">
-          <Card className="p-6 mt-6">
-            <CardBody className="p-0">
-              <div className="flex items-center space-x-6 mb-6">
-                <Avatar
-                  src={user?.avatar}
-                  name={user?.name}
-                  size="lg"
-                  className="w-20 h-20"
-                />
-                <div>
-                  <h3 className="text-xl font-semibold text-gray-900 dark:text-white">
-                    {user?.name}
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-400">{user?.email}</p>
-                  <div className="flex items-center mt-2">
-                    <div className={`w-2 h-2 rounded-full ${mode === 'local' ? 'bg-blue-500' : 'bg-green-500'} mr-2`} />
-                    <span className="text-sm text-gray-500 dark:text-gray-400">
-                      {mode === 'local' ? 'Local Mode' : 'Cloud Mode'}
-                    </span>
+          <div className="mt-6 space-y-6">
+            {/* Cover Image Section */}
+            <Card className="overflow-hidden bg-[#0a0b08] border border-gray-800">
+              <div className="relative">
+                {/* Cover Image */}
+                <div 
+                  className="h-40 bg-gradient-to-br from-[#9CF35B]/20 via-[#0d0e0a] to-[#25C6F7]/10 relative"
+                  style={coverImage ? { 
+                    backgroundImage: `url(${coverImage})`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center'
+                  } : {}}
+                >
+                  <input 
+                    ref={coverInputRef}
+                    type="file" 
+                    accept="image/*" 
+                    className="hidden" 
+                    onChange={handleCoverImageUpload}
+                  />
+                  <Button
+                    size="sm"
+                    variant="flat"
+                    className="absolute top-3 right-3 bg-gray-900/80 text-white hover:bg-gray-800"
+                    startContent={<ImageIcon className="w-4 h-4" />}
+                    onPress={() => coverInputRef.current?.click()}
+                  >
+                    {coverImage ? 'Change cover' : 'Add cover image'}
+                  </Button>
+                </div>
+                
+                {/* Profile Picture */}
+                <div className="absolute -bottom-12 left-6">
+                  <div className="relative">
+                    <Avatar
+                      src={user?.avatar}
+                      name={user?.name}
+                      className="w-24 h-24 border-4 border-[#0a0b08]"
+                    />
+                    <input 
+                      ref={avatarInputRef}
+                      type="file" 
+                      accept="image/*" 
+                      className="hidden" 
+                    />
+                    <button 
+                      className="absolute bottom-0 right-0 w-8 h-8 bg-[#9CF35B] rounded-full flex items-center justify-center text-gray-900 hover:bg-[#8ae34a] transition-colors"
+                      onClick={() => avatarInputRef.current?.click()}
+                    >
+                      <Camera className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-4">
-                  <Input
-                    label="Full Name"
-                    placeholder="Enter your full name"
-                    value={profile.name}
-                    onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                    startContent={<User className="w-4 h-4 text-gray-400" />}
-                  />
-                  
-                  <Input
-                    label="Email"
-                    placeholder="Enter your email"
-                    type="email"
-                    value={profile.email}
-                    onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-                    disabled={mode === 'cloud'} // Email might be managed by auth provider
-                  />
+              
+              <CardBody className="pt-16 px-6 pb-6">
+                <div className="flex justify-between items-start mb-6">
+                  <div>
+                    <h3 className="text-xl font-semibold text-white">{user?.name}</h3>
+                    <p className="text-gray-400 text-sm">{user?.email}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="bordered"
+                      className="border-gray-700 text-gray-300 hover:border-red-500 hover:text-red-400"
+                    >
+                      Delete photo
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="bg-[#9CF35B] text-gray-900 font-medium hover:bg-[#8ae34a]"
+                      onPress={() => avatarInputRef.current?.click()}
+                    >
+                      Upload new photo
+                    </Button>
+                  </div>
                 </div>
-
-                <div className="space-y-4">
-                  <Input
-                    label="Company"
-                    placeholder="Enter your company name"
-                    value={profile.company}
-                    onChange={(e) => setProfile({ ...profile, company: e.target.value })}
-                  />
+                
+                {/* Profile Form */}
+                <div className="space-y-6">
+                  {/* Full Name */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <label className="text-sm font-medium text-gray-300 pt-3">Full name</label>
+                    <div className="md:col-span-2">
+                      <Input
+                        placeholder="Enter your full name"
+                        value={profile.name}
+                        onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                        classNames={{
+                          input: 'text-white',
+                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                        }}
+                      />
+                    </div>
+                  </div>
                   
-                  <Input
-                    label="Role"
-                    placeholder="Enter your role"
-                    value={profile.role}
-                    onChange={(e) => setProfile({ ...profile, role: e.target.value })}
-                  />
+                  {/* Username */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <label className="text-sm font-medium text-gray-300 pt-3">Username</label>
+                    <div className="md:col-span-2">
+                      <div className="flex">
+                        <span className="inline-flex items-center px-3 text-sm text-gray-500 bg-[#151612] border border-r-0 border-gray-700 rounded-l-xl">
+                          trigentai.com/
+                        </span>
+                        <Input
+                          placeholder="username"
+                          value={profile.username}
+                          onChange={(e) => setProfile({ ...profile, username: e.target.value })}
+                          classNames={{
+                            base: 'flex-1',
+                            input: 'text-white',
+                            inputWrapper: 'bg-[#0d0e0a] border border-gray-700 rounded-l-none hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* About You */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <label className="text-sm font-medium text-gray-300 pt-3">About you</label>
+                    <div className="md:col-span-2">
+                      <Textarea
+                        placeholder="Tell us about yourself..."
+                        value={profile.bio}
+                        onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+                        minRows={3}
+                        classNames={{
+                          input: 'text-white',
+                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                        }}
+                      />
+                      <p className="text-xs text-gray-500 mt-1">Brief description for your profile.</p>
+                    </div>
+                  </div>
+                  
+                  {/* Skills */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <label className="text-sm font-medium text-gray-300 pt-3">Skills</label>
+                    <div className="md:col-span-2">
+                      <div className="flex flex-wrap gap-2 mb-3">
+                        {skills.map((skill) => (
+                          <Chip
+                            key={skill}
+                            onClose={() => handleRemoveSkill(skill)}
+                            variant="flat"
+                            classNames={{
+                              base: 'bg-[#9CF35B]/10 border border-[#9CF35B]/30',
+                              content: 'text-[#9CF35B] text-sm',
+                              closeButton: 'text-[#9CF35B]/70 hover:text-[#9CF35B]'
+                            }}
+                          >
+                            {skill}
+                          </Chip>
+                        ))}
+                      </div>
+                      <div className="flex gap-2">
+                        <Input
+                          placeholder="Add a skill..."
+                          value={newSkill}
+                          onChange={(e) => setNewSkill(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && handleAddSkill()}
+                          classNames={{
+                            input: 'text-white',
+                            inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          }}
+                        />
+                        <Button
+                          isIconOnly
+                          className="bg-[#9CF35B]/10 text-[#9CF35B] border border-[#9CF35B]/30"
+                          onPress={handleAddSkill}
+                        >
+                          <Plus className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Company */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <label className="text-sm font-medium text-gray-300 pt-3">Company</label>
+                    <div className="md:col-span-2">
+                      <Input
+                        placeholder="Your company name"
+                        value={profile.company}
+                        onChange={(e) => setProfile({ ...profile, company: e.target.value })}
+                        classNames={{
+                          input: 'text-white',
+                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                        }}
+                      />
+                    </div>
+                  </div>
+                  
+                  {/* Role */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <label className="text-sm font-medium text-gray-300 pt-3">Role</label>
+                    <div className="md:col-span-2">
+                      <Input
+                        placeholder="Your role"
+                        value={profile.role}
+                        onChange={(e) => setProfile({ ...profile, role: e.target.value })}
+                        classNames={{
+                          input: 'text-white',
+                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                        }}
+                      />
+                    </div>
+                  </div>
+                  
+                  {/* Personal Website */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <label className="text-sm font-medium text-gray-300 pt-3">Personal website</label>
+                    <div className="md:col-span-2">
+                      <Input
+                        placeholder="https://yourwebsite.com"
+                        value={profile.website}
+                        onChange={(e) => setProfile({ ...profile, website: e.target.value })}
+                        startContent={<Globe className="w-4 h-4 text-gray-500" />}
+                        classNames={{
+                          input: 'text-white',
+                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                        }}
+                      />
+                    </div>
+                  </div>
+                  
+                  {/* Location & Timezone */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <label className="text-sm font-medium text-gray-300 pt-3">Location & Timezone</label>
+                    <div className="md:col-span-2 grid grid-cols-2 gap-4">
+                      <Input
+                        placeholder="City, Country"
+                        value={profile.location}
+                        onChange={(e) => setProfile({ ...profile, location: e.target.value })}
+                        startContent={<MapPin className="w-4 h-4 text-gray-500" />}
+                        classNames={{
+                          input: 'text-white',
+                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                        }}
+                      />
+                      <Select
+                        placeholder="Select timezone"
+                        selectedKeys={[profile.timezone]}
+                        onSelectionChange={(keys) => {
+                          const selected = Array.from(keys)[0] as string;
+                          setProfile({ ...profile, timezone: selected });
+                        }}
+                        classNames={{
+                          trigger: 'bg-[#0d0e0a] border border-gray-700 data-[hover=true]:border-gray-600',
+                          value: 'text-white',
+                        }}
+                      >
+                        {timezones.map((tz) => (
+                          <SelectItem key={tz.key}>{tz.label}</SelectItem>
+                        ))}
+                      </Select>
+                    </div>
+                  </div>
+                  
+                  {/* Social Links */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <label className="text-sm font-medium text-gray-300 pt-3">Social links</label>
+                    <div className="md:col-span-2 space-y-3">
+                      <Input
+                        placeholder="LinkedIn profile URL"
+                        value={socialLinks.linkedin}
+                        onChange={(e) => setSocialLinks({ ...socialLinks, linkedin: e.target.value })}
+                        startContent={<Linkedin className="w-4 h-4 text-[#0A66C2]" />}
+                        classNames={{
+                          input: 'text-white',
+                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                        }}
+                      />
+                      <Input
+                        placeholder="GitHub profile URL"
+                        value={socialLinks.github}
+                        onChange={(e) => setSocialLinks({ ...socialLinks, github: e.target.value })}
+                        startContent={<Github className="w-4 h-4 text-gray-400" />}
+                        classNames={{
+                          input: 'text-white',
+                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                        }}
+                      />
+                      <Input
+                        placeholder="Twitter/X profile URL"
+                        value={socialLinks.twitter}
+                        onChange={(e) => setSocialLinks({ ...socialLinks, twitter: e.target.value })}
+                        startContent={<Twitter className="w-4 h-4 text-gray-400" />}
+                        classNames={{
+                          input: 'text-white',
+                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                        }}
+                      />
+                    </div>
+                  </div>
                 </div>
-              </div>
-
-              <div className="flex justify-end mt-6">
-                <Button color="primary" onClick={handleSaveProfile}>
-                  Save Changes
-                </Button>
-              </div>
-            </CardBody>
-          </Card>
+                
+                {/* Save Button */}
+                <div className="flex justify-end mt-8 pt-6 border-t border-gray-800">
+                  <Button 
+                    className="bg-[#9CF35B] text-gray-900 font-medium hover:bg-[#8ae34a] px-8"
+                    onPress={handleSaveProfile}
+                  >
+                    Save Changes
+                  </Button>
+                </div>
+              </CardBody>
+            </Card>
+          </div>
         </Tab>
 
         {/* Preferences Tab */}
         <Tab key="preferences" title="Preferences">
           <div className="space-y-6 mt-6">
-            {/* Mode Selection */}
+            {/* Cloud Status */}
             <Card className="p-6">
               <CardBody className="p-0">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                  Application Mode
+                  <Database className="w-5 h-5 inline mr-2" />
+                  Cloud Sync
                 </h3>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+                <div className="p-4 border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                  <div className="flex items-center">
+                    <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
                     <div>
-                      <h4 className="font-medium text-gray-900 dark:text-white">Local Mode</h4>
+                      <h4 className="font-medium text-gray-900 dark:text-white">Connected to Supabase</h4>
                       <p className="text-sm text-gray-600 dark:text-gray-400">
-                        Data stored locally on your device. No cloud sync.
+                        Your data is securely synced and accessible from anywhere.
                       </p>
                     </div>
-                    <Switch
-                      isSelected={mode === 'local'}
-                      onValueChange={(checked) => setMode(checked ? 'local' : 'cloud')}
-                      color="primary"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
-                    <div>
-                      <h4 className="font-medium text-gray-900 dark:text-white">Cloud Mode</h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
-                        Data synced with Supabase cloud. Accessible from anywhere.
-                      </p>
-                    </div>
-                    <Switch
-                      isSelected={mode === 'cloud'}
-                      onValueChange={(checked) => setMode(checked ? 'cloud' : 'local')}
-                      color="primary"
-                    />
                   </div>
                 </div>
               </CardBody>
@@ -645,7 +923,7 @@ export function SettingsPage() {
                   <div>
                     <h4 className="font-medium text-gray-900 dark:text-white">Data Storage</h4>
                     <p className="text-sm">
-                      In local mode, all data is stored on your device. In cloud mode, data is encrypted and stored securely with Supabase.
+                      Your data is encrypted and stored securely with Supabase. Access it from any device, anytime.
                     </p>
                   </div>
                   

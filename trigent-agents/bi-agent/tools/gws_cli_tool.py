@@ -73,13 +73,25 @@ class GWSCliTool:
         if not self.user_context:
             return None
 
-        # Try to get a Google credential
+        # Try to get a Google credential (check both prefixed and non-prefixed keys)
         credential = self.user_context.get_credential("google")
         if credential:
             return credential.access_token
 
-        # Fall back to specific services
-        for service in ["gmail", "drive", "calendar", "sheets"]:
+        # Try prefixed keys (google_gmail, google_drive, etc.)
+        for service in [
+            "google_gmail",
+            "google_drive",
+            "google_calendar",
+            "google_sheets",
+            "google_docs",
+        ]:
+            credential = self.user_context.get_credential(service)
+            if credential:
+                return credential.access_token
+
+        # Fall back to non-prefixed keys
+        for service in ["gmail", "drive", "calendar", "sheets", "docs"]:
             credential = self.user_context.get_credential(service)
             if credential:
                 return credential.access_token

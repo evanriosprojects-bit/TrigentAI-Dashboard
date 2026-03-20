@@ -6,7 +6,7 @@ export interface User {
   email: string;
   name: string;
   avatar?: string;
-  provider: 'google' | 'microsoft' | 'guest';
+  provider: 'google' | 'microsoft' | 'email' | 'apple';
   created_at: string;
   subscription?: {
     type: 'free' | 'pro' | 'trial';
@@ -60,7 +60,7 @@ export const useAuthStore = create<AuthState>()(
     (set, get) => ({
       user: null,
       isAuthenticated: false,
-      mode: (process.env.NEXT_PUBLIC_MODE as 'local' | 'cloud') || 'local',
+      mode: 'cloud' as const,
       currentWorkspace: null,
       workspaces: [],
       setUser: (user: User | null) => {
@@ -70,7 +70,7 @@ export const useAuthStore = create<AuthState>()(
         }
         
         // Initialize trial for new users
-        if (!user.subscription && user.provider !== 'guest') {
+        if (!user.subscription) {
           const trialStart = new Date();
           const trialEnd = new Date();
           trialEnd.setDate(trialStart.getDate() + 7);

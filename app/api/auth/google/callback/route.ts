@@ -50,13 +50,13 @@ export async function GET(request: NextRequest) {
   if (error) {
     console.error('Google OAuth error:', error);
     return NextResponse.redirect(
-      `${request.nextUrl.origin}/dashboard?error=${encodeURIComponent(error)}&tab=connections`
+      `${request.nextUrl.origin}/?error=${encodeURIComponent(error)}&tab=connections`
     );
   }
 
   if (!code || !state) {
     return NextResponse.redirect(
-      `${request.nextUrl.origin}/dashboard?error=missing_params&tab=connections`
+      `${request.nextUrl.origin}/?error=missing_params&tab=connections`
     );
   }
 
@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
       const errorData = await tokenResponse.text();
       console.error('Token exchange failed:', errorData);
       return NextResponse.redirect(
-        `${request.nextUrl.origin}/dashboard?error=token_exchange_failed&tab=connections`
+        `${request.nextUrl.origin}/?error=token_exchange_failed&tab=connections`
       );
     }
 
@@ -208,15 +208,25 @@ export async function GET(request: NextRequest) {
       path: '/',
     });
 
-    // Redirect back to dashboard with success
+    // Notify client-side that OAuth completed (for ConnectorDropdown to refresh)
+    cookieStore.set('oauth_completed', service, {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60, // Short-lived, just for notification
+      path: '/',
+    });
+
+    // Redirect back to the return URL or home page with success
+    const redirectTo = returnUrl && returnUrl !== '/' ? returnUrl : '/';
     return NextResponse.redirect(
-      `${request.nextUrl.origin}/dashboard?connected=${service}&tab=connections`
+      `${request.nextUrl.origin}${redirectTo}?connected=${service}`
     );
 
   } catch (error) {
     console.error('OAuth callback error:', error);
     return NextResponse.redirect(
-      `${request.nextUrl.origin}/dashboard?error=callback_failed&tab=connections`
+      `${request.nextUrl.origin}/?error=callback_failed`
     );
   }
 }

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardBody, Button, Input, Textarea, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, useDisclosure, Chip, Tabs, Tab } from '@heroui/react';
 import { Shield, AlertTriangle, Target, Zap, Plus, Edit, Trash2, Download, Save, TrendingUp } from 'lucide-react';
-import { localDB } from '@/lib/local-db';
+import { localDB } from '@/lib/local-storage';
 import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
 import { agentThemes } from '@/lib/theme';

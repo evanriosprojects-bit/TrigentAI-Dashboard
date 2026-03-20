@@ -19,7 +19,8 @@ const config: Config = {
         'brand-gx': '#92DE6D',
       },
       fontFamily: {
-        sans: ["Inter", "sans-serif"],
+        sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
+        mono: ["var(--font-geist-mono)", "monospace"],
       },
       animation: {
         "fade-in": "fadeIn 0.5s ease-in-out",
