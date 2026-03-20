@@ -615,7 +615,9 @@ async function callCloudRunAgent(
     const latency = Date.now() - startTime;
 
     // Extract response from Cloud Run agent format (matches server.py QueryResponse)
-    const assistantText = data.text || data.response || data.message || 'I apologize, but I could not generate a response.';
+    const rawText = data.text || data.response || data.message || 'I apologize, but I could not generate a response.';
+    // Strip tool_code blocks that the model may have hallucinated as text
+    const assistantText = rawText.replace(/```tool_code\n[\s\S]*?```/g, '').replace(/\n{3,}/g, '\n\n').trim() || 'I apologize, but I could not generate a response.';
 
     // Extract visualization metadata - always return array or undefined, never null
     const visualizations = data.visualizations;

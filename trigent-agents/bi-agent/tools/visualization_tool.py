@@ -38,84 +38,79 @@ class VisualizationTool:
         return [
             types.FunctionDeclaration(
                 name="create_chart",
-                description="Create a data visualization chart (bar, line, pie, area, radar, scatter)",
+                description=(
+                    "Create a data visualization chart. Use this for bar charts, line charts, "
+                    "pie charts, area charts, radar charts, and scatter plots. "
+                    "Example: create_chart(chart_type='bar', data={'x': ['Q1','Q2','Q3'], 'y': [100,200,150]}, title='Quarterly Revenue')"
+                ),
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
                         "chart_type": types.Schema(
                             type=types.Type.STRING,
                             enum=["bar", "line", "pie", "area", "radar", "scatter"],
-                            description="Type of chart to create",
+                            description="Type of chart. Use 'bar' for comparisons, 'line' for trends, 'pie' for proportions.",
                         ),
                         "data": types.Schema(
                             type=types.Type.OBJECT,
-                            description="Data for the chart. Should contain 'x'/'labels' for categories and 'y'/'values' for numeric values. For multi-series, include named keys.",
+                            description=(
+                                "Chart data object. Use ONE of these formats:\n"
+                                "1) Single series: {\"x\": [\"Jan\",\"Feb\",\"Mar\"], \"y\": [100, 200, 150]}\n"
+                                "2) Alt single series: {\"labels\": [\"A\",\"B\"], \"values\": [40, 60]}\n"
+                                "3) Multi-series: {\"x\": [\"Q1\",\"Q2\"], \"series\": {\"Revenue\": [500,600], \"Cost\": [300,350]}}\n"
+                                "4) Pre-shaped (for pie): {\"items\": [{\"name\": \"Product A\", \"value\": 40}, {\"name\": \"Product B\", \"value\": 60}]}"
+                            ),
                         ),
                         "title": types.Schema(
                             type=types.Type.STRING,
-                            description="Chart title",
+                            description="Chart title displayed above the chart",
                         ),
                         "x_label": types.Schema(
                             type=types.Type.STRING,
-                            description="Label for x-axis",
+                            description="X-axis label (e.g. 'Quarter', 'Year', 'Category')",
                         ),
                         "y_label": types.Schema(
                             type=types.Type.STRING,
-                            description="Label for y-axis",
+                            description="Y-axis label (e.g. 'Revenue ($B)', 'Count', 'Percentage')",
                         ),
                         "colors": types.Schema(
                             type=types.Type.ARRAY,
                             items=types.Schema(type=types.Type.STRING),
-                            description="Custom hex colors for the chart series",
+                            description="Optional custom hex color codes (e.g. ['#9CF35B', '#25C6F7'])",
                         ),
                     },
                     required=["chart_type", "data"],
                 ),
             ),
             types.FunctionDeclaration(
-                name="create_dashboard",
-                description="Create a dashboard with multiple visualizations (charts, metrics, tables)",
-                parameters=types.Schema(
-                    type=types.Type.OBJECT,
-                    properties={
-                        "title": types.Schema(
-                            type=types.Type.STRING,
-                            description="Dashboard title",
-                        ),
-                        "charts": types.Schema(
-                            type=types.Type.ARRAY,
-                            description="Array of chart/metric/table configurations",
-                        ),
-                    },
-                    required=["title", "charts"],
-                ),
-            ),
-            types.FunctionDeclaration(
                 name="create_kpi_card",
-                description="Create a KPI (Key Performance Indicator) metric card",
+                description=(
+                    "Create a KPI (Key Performance Indicator) metric card for a single headline number. "
+                    "Example: create_kpi_card(title='Annual Revenue', value='$44.6B', change='+122% YoY', trend='up', period='FY2024')"
+                ),
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
                         "title": types.Schema(
                             type=types.Type.STRING,
-                            description="KPI title / label",
+                            description="Metric name / KPI label (e.g. 'Total Revenue', 'Market Cap', 'Gross Margin')",
                         ),
                         "value": types.Schema(
                             type=types.Type.STRING,
-                            description="Formatted KPI value (e.g. '$1.2M')",
+                            description="The main formatted value to display (e.g. '$44.6B', '78.4%', '26,000')",
                         ),
                         "change": types.Schema(
                             type=types.Type.STRING,
-                            description="Change description (e.g. '+12.5%')",
+                            description="Change vs prior period (e.g. '+122% YoY', '-5% QoQ', '+$12B'). Include + or - sign.",
                         ),
                         "trend": types.Schema(
                             type=types.Type.STRING,
                             enum=["up", "down", "neutral"],
-                            description="Trend direction",
+                            description="Trend direction: 'up' for positive, 'down' for negative, 'neutral' for flat",
                         ),
                         "period": types.Schema(
                             type=types.Type.STRING,
-                            description="Comparison period (e.g. 'vs last quarter')",
+                            description="Time period label (e.g. 'FY2024', 'Q3 2024', 'vs last year')",
                         ),
                     },
                     required=["title", "value"],
@@ -123,7 +118,10 @@ class VisualizationTool:
             ),
             types.FunctionDeclaration(
                 name="create_table",
-                description="Create a data table visualization",
+                description=(
+                    "Create a formatted data table. Use for rankings, comparisons with multiple columns, or detailed data. "
+                    "Example: create_table(title='Top Investors', headers=['Investor','Shares','% Owned'], rows=[['Vanguard','174M','7.1%']])"
+                ),
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
@@ -134,37 +132,46 @@ class VisualizationTool:
                         "headers": types.Schema(
                             type=types.Type.ARRAY,
                             items=types.Schema(type=types.Type.STRING),
-                            description="Column headers",
+                            description="Column header names (e.g. ['Company', 'Revenue', 'Growth'])",
                         ),
                         "rows": types.Schema(
                             type=types.Type.ARRAY,
-                            description="Table data rows (each row is an array of cell values)",
+                            description="Data rows. Each row is an array of cell values matching the headers order. Example: [['NVIDIA', '$44.6B', '+122%'], ['AMD', '$22.7B', '+14%']]",
                         ),
                     },
                     required=["headers", "rows"],
                 ),
             ),
             types.FunctionDeclaration(
-                name="suggest_visualization",
-                description="Suggest the best visualization type for given data",
+                name="create_dashboard",
+                description=(
+                    "Create a dashboard combining multiple charts, KPI cards, and tables in one layout. "
+                    "Use this when the user asks for an overview, dashboard, or multiple visualizations at once. "
+                    "Example: create_dashboard(title='NVIDIA Financial Dashboard', charts=["
+                    "{'type':'kpi','title':'Revenue','value':'$44.6B','change':'+122%','trend':'up'},"
+                    "{'type':'bar','title':'Revenue by Quarter','data':{'x':['Q1','Q2'],'y':[22,44]}}"
+                    "])"
+                ),
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
-                        "data_description": types.Schema(
+                        "title": types.Schema(
                             type=types.Type.STRING,
-                            description="Description of the data to visualize",
+                            description="Dashboard title (e.g. 'NVIDIA Financial Dashboard Q4 2024')",
                         ),
-                        "data_types": types.Schema(
+                        "charts": types.Schema(
                             type=types.Type.ARRAY,
-                            items=types.Schema(type=types.Type.STRING),
-                            description="Types of data columns (categorical, numeric, temporal, etc.)",
-                        ),
-                        "purpose": types.Schema(
-                            type=types.Type.STRING,
-                            description="Purpose of the visualization (comparison, trend, distribution, etc.)",
+                            description=(
+                                "Array of visualization configs. Each item needs a 'type' field:\n"
+                                "KPI card: {\"type\": \"kpi\", \"title\": \"Revenue\", \"value\": \"$44.6B\", \"change\": \"+122%\", \"trend\": \"up\", \"period\": \"FY2024\"}\n"
+                                "Bar chart: {\"type\": \"bar\", \"title\": \"Revenue Trend\", \"data\": {\"x\": [...], \"y\": [...]}, \"x_label\": \"Quarter\"}\n"
+                                "Line chart: {\"type\": \"line\", \"title\": \"Growth\", \"data\": {\"x\": [...], \"y\": [...]}}\n"
+                                "Pie chart: {\"type\": \"pie\", \"title\": \"Revenue Mix\", \"data\": {\"items\": [{\"name\": \"...\", \"value\": ...}]}}\n"
+                                "Table: {\"type\": \"table\", \"title\": \"Top Investors\", \"headers\": [...], \"rows\": [[...], ...]}"
+                            ),
                         ),
                     },
-                    required=["data_description"],
+                    required=["title", "charts"],
                 ),
             ),
         ]
@@ -176,7 +183,7 @@ class VisualizationTool:
             "create_dashboard",
             "create_kpi_card",
             "create_table",
-            "suggest_visualization",
+            "suggest_visualization",  # kept for backward compat
         ]
 
     async def execute(self, function_name: str, args: Dict[str, Any]) -> Dict[str, Any]:

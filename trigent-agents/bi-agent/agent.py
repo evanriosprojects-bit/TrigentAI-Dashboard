@@ -12,9 +12,10 @@ import asyncio
 import json
 import logging
 import os
+import re
 import yaml
 from pathlib import Path
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Tuple
 
 # Google ADK imports
 from google import genai
@@ -412,6 +413,18 @@ class BIAgent:
             return await document_tool.process_file(file_path)
         return None
 
+    def _strip_tool_code_blocks(self, text: str) -> Tuple[str, bool]:
+        """
+        Remove ```tool_code ... ``` blocks from text.
+        Returns (clean_text, had_tool_code_blocks).
+        """
+        pattern = re.compile(r'```tool_code\n.*?```', re.DOTALL)
+        had_blocks = bool(pattern.search(text))
+        clean = pattern.sub('', text).strip()
+        # Also strip orphaned backtick fences left over
+        clean = re.sub(r'\n{3,}', '\n\n', clean).strip()
+        return clean, had_blocks
+
     async def _process_response(
         self,
         response: types.GenerateContentResponse,
@@ -426,6 +439,8 @@ class BIAgent:
             "tool_calls": [],
         }
 
+        function_calls_made: List[types.Part] = []
+
         for candidate in response.candidates:
             for part in candidate.content.parts:
                 # Handle text response
@@ -434,69 +449,147 @@ class BIAgent:
 
                 # Handle function calls
                 if part.function_call:
-                    tool_result = await self._execute_tool(part.function_call, tools)
-                    result["tool_calls"].append(
-                        {"name": part.function_call.name, "result": tool_result}
+                    function_calls_made.append(part)
+
+        # Execute all function calls collected
+        for part in function_calls_made:
+            tool_result = await self._execute_tool(part.function_call, tools)
+            result["tool_calls"].append(
+                {"name": part.function_call.name, "result": tool_result}
+            )
+
+            if "visualization" in tool_result:
+                result["visualizations"].append(tool_result["visualization"])
+            if "data" in tool_result:
+                result["data"] = tool_result["data"]
+
+        # If function calls happened but no text response yet, get a follow-up
+        if function_calls_made and not result["text"]:
+            # Build history with all function calls and their results
+            fc_parts = [
+                types.Part.from_function_call(
+                    name=p.function_call.name,
+                    args=dict(p.function_call.args),
+                )
+                for p in function_calls_made
+            ]
+            conversation_history.append(
+                types.Content(role="model", parts=fc_parts)
+            )
+
+            fr_parts = []
+            for p, tool_result_dict in zip(
+                function_calls_made, [r["result"] for r in result["tool_calls"]]
+            ):
+                fr_parts.append(
+                    types.Part.from_function_response(
+                        name=p.function_call.name,
+                        response={"result": json.dumps(tool_result_dict, default=str)},
                     )
+                )
+            conversation_history.append(
+                types.Content(role="user", parts=fr_parts)
+            )
 
-                    # Check if visualization was generated
-                    if "visualization" in tool_result:
-                        result["visualizations"].append(tool_result["visualization"])
+            model_config = self.config.get("model", {})
+            model_name = model_config.get("name", "gemini-2.0-flash")
 
-                    # Store data if returned
-                    if "data" in tool_result:
-                        result["data"] = tool_result["data"]
+            final_response = await self._call_gemini_with_retry(
+                model_name=model_name,
+                contents=conversation_history,
+                config=types.GenerateContentConfig(
+                    system_instruction=self.system_prompt,
+                    temperature=model_config.get("temperature", 0.3),
+                    max_output_tokens=model_config.get("max_tokens", 8192),
+                ),
+            )
 
-                    # If we have function calls but no text, send results back to model
-                    if not result["text"]:
-                        # Add the model's function call to history
-                        conversation_history.append(
-                            types.Content(
-                                role="model",
-                                parts=[
-                                    types.Part.from_function_call(
-                                        name=part.function_call.name,
-                                        args=dict(part.function_call.args),
-                                    )
-                                ],
+            for final_candidate in final_response.candidates:
+                for final_part in final_candidate.content.parts:
+                    if final_part.text:
+                        result["text"] += final_part.text
+
+        # If the model generated tool_code text blocks instead of real function calls,
+        # strip the code blocks from the text and do a correction retry.
+        if not function_calls_made:
+            clean_text, had_tool_code = self._strip_tool_code_blocks(result["text"])
+            if had_tool_code:
+                logger.warning(
+                    "Model generated tool_code blocks instead of function calls. "
+                    "Stripping and retrying with correction prompt."
+                )
+                result["text"] = clean_text
+
+                # Add the bad response and a correction instruction to history
+                conversation_history.append(
+                    types.Content(
+                        role="model",
+                        parts=[types.Part.from_text(text=result["text"] or "I need to create visualizations.")],
+                    )
+                )
+                conversation_history.append(
+                    types.Content(
+                        role="user",
+                        parts=[
+                            types.Part.from_text(
+                                text=(
+                                    "You wrote tool_code blocks instead of calling the visualization functions. "
+                                    "Please call create_chart(), create_kpi_card(), create_dashboard(), or create_table() "
+                                    "directly as function calls — not as Python code. Call them now."
+                                )
                             )
+                        ],
+                    )
+                )
+
+                model_config = self.config.get("model", {})
+                model_name = model_config.get("name", "gemini-2.0-flash")
+
+                retry_response = await self._call_gemini_with_retry(
+                    model_name=model_name,
+                    contents=conversation_history,
+                    config=types.GenerateContentConfig(
+                        system_instruction=self.system_prompt,
+                        temperature=0.1,  # Lower temperature for reliable function calling
+                        max_output_tokens=model_config.get("max_tokens", 8192),
+                        tools=[
+                            types.Tool(function_declarations=self._get_tool_declarations(tools))
+                        ],
+                    ),
+                )
+
+                # Process the retry response
+                retry_function_calls: List[types.Part] = []
+                retry_text = ""
+
+                for candidate in retry_response.candidates:
+                    for part in candidate.content.parts:
+                        if part.text:
+                            retry_text += part.text
+                        if part.function_call:
+                            retry_function_calls.append(part)
+
+                if retry_function_calls:
+                    # Got real function calls on retry
+                    result["text"] = clean_text  # Keep original clean text
+                    for part in retry_function_calls:
+                        tool_result = await self._execute_tool(part.function_call, tools)
+                        result["tool_calls"].append(
+                            {"name": part.function_call.name, "result": tool_result}
                         )
+                        if "visualization" in tool_result:
+                            result["visualizations"].append(tool_result["visualization"])
+                        if "data" in tool_result:
+                            result["data"] = tool_result["data"]
 
-                        # Add the function response
-                        conversation_history.append(
-                            types.Content(
-                                role="user",
-                                parts=[
-                                    types.Part.from_function_response(
-                                        name=part.function_call.name,
-                                        response={
-                                            "result": json.dumps(
-                                                tool_result, default=str
-                                            )
-                                        },
-                                    )
-                                ],
-                            )
-                        )
-
-                        # Get the model's final response (with retry)
-                        model_config = self.config.get("model", {})
-                        model_name = model_config.get("name", "gemini-2.0-flash")
-
-                        final_response = await self._call_gemini_with_retry(
-                            model_name=model_name,
-                            contents=conversation_history,
-                            config=types.GenerateContentConfig(
-                                system_instruction=self.system_prompt,
-                                temperature=model_config.get("temperature", 0.3),
-                                max_output_tokens=model_config.get("max_tokens", 8192),
-                            ),
-                        )
-
-                        for final_candidate in final_response.candidates:
-                            for final_part in final_candidate.content.parts:
-                                if final_part.text:
-                                    result["text"] += final_part.text
+                    # Get text follow-up if still no text
+                    if not result["text"] and not retry_text:
+                        logger.info("Visualizations created on retry, getting summary text")
+                elif retry_text:
+                    # Retry also returned text only - use cleaner of the two
+                    retry_clean, _ = self._strip_tool_code_blocks(retry_text)
+                    if retry_clean:
+                        result["text"] = retry_clean
 
         return result
 
