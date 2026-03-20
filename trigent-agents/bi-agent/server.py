@@ -35,7 +35,9 @@ logging.basicConfig(
 logger = logging.getLogger("bi-agent-server")
 
 # Maximum allowed request body size (bytes)
-MAX_MESSAGE_SIZE = 50 * 1024  # 50 KB
+# The Next.js route embeds truncated file content into the message (~800KB max),
+# so we need a generous limit here. Pure user text is capped at 50KB on the frontend.
+MAX_MESSAGE_SIZE = 2 * 1024 * 1024  # 2 MB
 
 # Initialize FastAPI app
 app = FastAPI(
