@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { Button, ScrollShadow } from '@heroui/react';
-import { Send, Plus, MessageSquare, Sparkles, X, Trash2, PanelLeftClose, PanelLeft, AlertCircle, Wand2, Share2, Workflow, Bot, Zap } from 'lucide-react';
+import { Send, Plus, MessageSquare, Sparkles, X, Trash2, PanelLeftClose, PanelLeft, AlertCircle, Wand2, Share2, Workflow, Bot, Zap, ChevronDown, ChevronRight, Palette, PenTool, Save, Type } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
@@ -15,27 +15,17 @@ const renderMarkdown = (text: string) => {
   if (!text) return '';
   
   let html = text
-    // Code blocks first (preserve content inside)
     .replace(/```([\s\S]*?)```/g, '<pre class="bg-gray-900 p-3 rounded-lg my-2 overflow-x-auto"><code>$1</code></pre>')
-    // Inline code
     .replace(/`([^`]+)`/g, '<code class="bg-gray-700 px-1.5 py-0.5 rounded text-[#9CF35B]">$1</code>')
-    // Headers (order matters - check ### before ## before #)
     .replace(/^### (.+)$/gm, '<h3 class="text-base font-semibold mt-4 mb-2 text-white">$1</h3>')
     .replace(/^## (.+)$/gm, '<h2 class="text-lg font-semibold mt-4 mb-2 text-white">$1</h2>')
     .replace(/^# (.+)$/gm, '<h1 class="text-xl font-bold mt-4 mb-2 text-white">$1</h1>')
-    // Bold (must be before italic to handle **text** properly)
     .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-white">$1</strong>')
-    // Italic
     .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>')
-    // Unordered lists with bullet
     .replace(/^[\s]*[-*] (.+)$/gm, '<li class="ml-4 mb-1">$1</li>')
-    // Ordered lists
     .replace(/^[\s]*\d+\. (.+)$/gm, '<li class="ml-4 mb-1">$1</li>')
-    // Wrap consecutive li elements in ul
     .replace(/(<li[^>]*>.*?<\/li>\n?)+/g, '<ul class="list-disc list-inside my-2 space-y-1">$&</ul>')
-    // Line breaks (but not inside pre/code blocks)
     .replace(/\n(?![\s]*<)/g, '<br/>')
-    // Clean up extra br tags
     .replace(/<br\/><br\/>/g, '</p><p class="mb-2">')
     .replace(/<br\/><\/li>/g, '</li>')
     .replace(/<br\/><ul/g, '<ul');
@@ -63,37 +53,49 @@ interface ChatMessage {
     generatedImage?: string;
     socialCards?: Array<{
       id: string;
-      image: string; // base64 data
-      mimeType?: string; // e.g., 'image/svg+xml' or 'image/png'
-      description?: string; // AI-generated concept description
+      image: string;
+      mimeType?: string;
+      description?: string;
+      style?: string;
       caption: string;
       hashtags?: string;
+      storagePath?: string; // Supabase storage path
+      publicUrl?: string;   // Public URL for persistent access
     }>;
     enhancedPrompt?: string;
   };
 }
 
+interface PromptTone {
+  id: string;
+  name: string;
+  description: string;
+  is_custom: boolean;
+  tone_type: 'general' | 'caption' | 'both';
+}
+
+// Default tones (used before Supabase loads)
+const DEFAULT_TONES: PromptTone[] = [
+  { id: 'professional', name: 'Professional', description: 'Formal, business-appropriate tone', is_custom: false, tone_type: 'both' },
+  { id: 'casual', name: 'Casual', description: 'Friendly, conversational tone', is_custom: false, tone_type: 'both' },
+  { id: 'creative', name: 'Creative', description: 'Imaginative, bold with vivid language', is_custom: false, tone_type: 'both' },
+  { id: 'persuasive', name: 'Persuasive', description: 'Compelling, action-oriented', is_custom: false, tone_type: 'both' },
+  { id: 'witty', name: 'Witty', description: 'Clever, humorous with personality', is_custom: false, tone_type: 'caption' },
+  { id: 'inspirational', name: 'Inspirational', description: 'Motivating, uplifting', is_custom: false, tone_type: 'caption' },
+  { id: 'minimalist', name: 'Minimalist', description: 'Short, punchy maximum impact', is_custom: false, tone_type: 'caption' },
+];
+
 // Mode configurations
 const MODES = {
   workflow: {
     id: 'workflow',
-    name: 'Workflow Automation',
+    name: 'Workflow',
     description: 'Create and manage automated workflows',
     icon: Workflow,
     color: '#25C6F7',
     bgColor: 'bg-[#25C6F7]',
     bgColorLight: 'bg-[#25C6F7]/20',
     textColor: 'text-[#25C6F7]',
-    systemPrompt: `You are TrigentAI's Workflow Automation Agent. Help users create and manage automated business workflows.
-
-Key capabilities:
-- Design workflow automation sequences
-- Create email marketing campaigns
-- Set up customer onboarding flows
-- Automate repetitive tasks
-- Generate process documentation
-
-When creating workflows, provide clear step-by-step instructions with estimated time for each step.`,
   },
   social: {
     id: 'social',
@@ -104,16 +106,6 @@ When creating workflows, provide clear step-by-step instructions with estimated 
     bgColor: 'bg-[#9CF35B]',
     bgColorLight: 'bg-[#9CF35B]/20',
     textColor: 'text-[#9CF35B]',
-    systemPrompt: `You are TrigentAI's Social Media Content Agent. Help users create engaging social media content.
-
-Key capabilities:
-- Generate social media posts for any platform
-- Create viral-worthy content
-- Write engaging captions and hashtags
-- Suggest posting schedules
-- Create content calendars
-
-Always include relevant hashtags and tailor content to the specific platform.`,
   },
 };
 
@@ -148,13 +140,39 @@ export function AIAgent() {
   // UI state
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [inputValue, setInputValue] = useState('');
-  const [autoEnhancePrompt, setAutoEnhancePrompt] = useState(true); // ON by default
+  const [autoEnhancePrompt, setAutoEnhancePrompt] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
+  // Sidebar filter state
+  const [sidebarFilter, setSidebarFilter] = useState<'all' | 'workflow' | 'social'>('all');
+  const [workflowExpanded, setWorkflowExpanded] = useState(true);
+  const [socialExpanded, setSocialExpanded] = useState(true);
+  
+  // Tone picker state
+  const [showTonePicker, setShowTonePicker] = useState(false);
+  const [selectedTone, setSelectedTone] = useState<PromptTone | null>(null);
+  const [captionTone, setCaptionTone] = useState<PromptTone | null>(null);
+  const [tones, setTones] = useState<PromptTone[]>(DEFAULT_TONES);
+  const [showCustomToneForm, setShowCustomToneForm] = useState(false);
+  const [customToneName, setCustomToneName] = useState('');
+  const [customToneDesc, setCustomToneDesc] = useState('');
+  const tonePickerRef = useRef<HTMLDivElement>(null);
+
   // Load sessions on mount
   useEffect(() => {
     loadSessions();
   }, [user]);
+
+  // Close tone picker on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (tonePickerRef.current && !tonePickerRef.current.contains(e.target as Node)) {
+        setShowTonePicker(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -163,8 +181,6 @@ export function AIAgent() {
 
   const loadSessions = async () => {
     if (!user) return;
-    
-    // Load from localStorage
     const stored = localStorage.getItem(`ai_sessions_${user.id}`);
     if (stored) {
       const loadedSessions = JSON.parse(stored);
@@ -179,56 +195,88 @@ export function AIAgent() {
 
   const saveSessions = useCallback((updatedSessions: ChatSession[]) => {
     if (!user) return;
-    
     try {
-      // Clean sessions before saving - remove large base64 image data to prevent quota issues
       const cleanedSessions = updatedSessions.map(session => ({
         ...session,
         messages: session.messages.map(msg => ({
           ...msg,
           metadata: msg.metadata ? {
             ...msg.metadata,
-            // Remove base64 image data, keep only references
             generatedImage: undefined,
             socialCards: msg.metadata.socialCards?.map(card => ({
               ...card,
-              image: undefined, // Remove base64 data
-              hasImage: !!card.image, // Keep flag that image existed
+              image: card.publicUrl ? undefined : card.image, // Keep base64 only if no publicUrl
+              hasImage: !!card.image || !!card.publicUrl,
+              publicUrl: card.publicUrl, // Always keep the public URL
+              storagePath: card.storagePath,
             })),
           } : undefined,
         })),
       }));
       
-      // Keep only last 10 sessions to prevent quota issues
-      const limitedSessions = cleanedSessions.slice(0, 10);
-      
+      const limitedSessions = cleanedSessions.slice(0, 15);
       localStorage.setItem(`ai_sessions_${user.id}`, JSON.stringify(limitedSessions));
-      setSessions(updatedSessions); // Keep full data in memory
+      setSessions(updatedSessions);
     } catch (error) {
       console.warn('Failed to save sessions to localStorage:', error);
-      // If quota exceeded, try clearing old sessions
       if (error instanceof DOMException && error.name === 'QuotaExceededError') {
         try {
-          // Keep only the most recent session
           const recentSession = updatedSessions[0];
           if (recentSession) {
             const minimalSessions = [{
               ...recentSession,
               messages: recentSession.messages.slice(-10).map(msg => ({
                 ...msg,
-                metadata: undefined, // Remove all metadata
+                metadata: msg.metadata ? {
+                  ...msg.metadata,
+                  socialCards: msg.metadata.socialCards?.map(c => ({
+                    ...c,
+                    image: undefined,
+                    publicUrl: c.publicUrl,
+                    storagePath: c.storagePath,
+                  })),
+                } : undefined,
               })),
             }];
             localStorage.setItem(`ai_sessions_${user.id}`, JSON.stringify(minimalSessions));
           }
         } catch {
-          // Last resort: clear all sessions from storage
           localStorage.removeItem(`ai_sessions_${user.id}`);
         }
       }
       setSessions(updatedSessions);
     }
   }, [user]);
+
+  // ---- Mode switching: auto-create new session ----
+  const switchMode = useCallback((newMode: 'workflow' | 'social') => {
+    if (newMode === activeMode) return;
+    
+    setActiveMode(newMode);
+    
+    // Find existing session for this mode, or create new
+    const modeSession = sessions.find(s => s.mode === newMode);
+    if (modeSession) {
+      setActiveSession(modeSession);
+      setMessages(modeSession.messages || []);
+    } else {
+      // Create new session for the new mode
+      const newSession: ChatSession = {
+        id: generateId(),
+        title: `${MODES[newMode].name} - ${new Date().toLocaleDateString()}`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        mode: newMode,
+        messages: [],
+      };
+      const updatedSessions = [newSession, ...sessions];
+      saveSessions(updatedSessions);
+      setActiveSession(newSession);
+      setMessages([]);
+    }
+    
+    setError(null);
+  }, [activeMode, sessions, saveSessions]);
 
   const createSession = useCallback(() => {
     const newSession: ChatSession = {
@@ -271,19 +319,86 @@ export function AIAgent() {
     }
   }, [sessions, activeSession, saveSessions]);
 
+  // ---- Upload image to Supabase Storage ----
+  const uploadImageToSupabase = async (base64Data: string, mimeType: string, sessionId: string, index: number): Promise<{ storagePath: string; publicUrl: string } | null> => {
+    try {
+      // Convert base64 to blob
+      const byteChars = atob(base64Data);
+      const byteNums = new Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i++) {
+        byteNums[i] = byteChars.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNums);
+      const ext = mimeType.includes('svg') ? 'svg' : mimeType.includes('png') ? 'png' : 'jpg';
+      const blob = new Blob([byteArray], { type: mimeType });
+      
+      const fileName = `${sessionId}/${Date.now()}_${index}.${ext}`;
+      
+      // Upload via our API or directly to Supabase
+      const formData = new FormData();
+      formData.append('file', blob, fileName);
+      formData.append('bucket', 'generated-images');
+      formData.append('path', fileName);
+      
+      const response = await fetch('/api/files', {
+        method: 'POST',
+        body: formData,
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        return {
+          storagePath: data.path || fileName,
+          publicUrl: data.publicUrl || data.url || '',
+        };
+      }
+      
+      console.warn('Image upload failed, keeping base64');
+      return null;
+    } catch (err) {
+      console.warn('Image upload error:', err);
+      return null;
+    }
+  };
+
+  // ---- Save custom tone to Supabase ----
+  const saveCustomTone = async () => {
+    if (!customToneName.trim() || !customToneDesc.trim()) return;
+    
+    const newTone: PromptTone = {
+      id: generateId(),
+      name: customToneName.trim(),
+      description: customToneDesc.trim(),
+      is_custom: true,
+      tone_type: 'both',
+    };
+    
+    setTones(prev => [...prev, newTone]);
+    setSelectedTone(newTone);
+    setCustomToneName('');
+    setCustomToneDesc('');
+    setShowCustomToneForm(false);
+    
+    // TODO: persist to Supabase prompt_tones table
+    // This will work once the SQL migration is run
+  };
+
   const sendMessage = useCallback(async (content: string) => {
     if (!content.trim() || isProcessing) return;
     
-    // Create session if none exists
     let session = activeSession;
     if (!session) {
+      session = createSession();
+    }
+    
+    // Ensure session mode matches active mode
+    if (session.mode !== activeMode) {
       session = createSession();
     }
     
     setIsProcessing(true);
     setError(null);
     
-    // Add user message
     const userMessage: ChatMessage = {
       id: generateId(),
       role: 'user',
@@ -300,8 +415,20 @@ export function AIAgent() {
       let finalPrompt = content;
       let enhancedPrompt: string | undefined;
       
+      // Build tone instruction
+      const toneInstruction = selectedTone 
+        ? `Use a ${selectedTone.name.toLowerCase()} tone: ${selectedTone.description}.` 
+        : '';
+      const captionToneInstruction = captionTone
+        ? `For captions, use a ${captionTone.name.toLowerCase()} tone: ${captionTone.description}.`
+        : '';
+      
       // Step 1: Auto-enhance prompt if enabled
       if (autoEnhancePrompt) {
+        const enhancePromptText = `Enhance and expand this prompt to be more detailed and specific for ${
+          activeMode === 'social' ? 'social media content generation' : 'workflow automation'
+        }. ${toneInstruction} Return ONLY the enhanced prompt, nothing else: "${content}"`;
+        
         const enhanceResponse = await fetch('/api/agent/ai', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -309,9 +436,8 @@ export function AIAgent() {
             action: 'chat',
             userId: user?.id,
             sessionId: session.id,
-            message: `Enhance and expand this prompt to be more detailed and specific for ${activeMode === 'social' ? 'social media content generation' : 'workflow automation'}. Return ONLY the enhanced prompt, nothing else: "${content}"`,
+            message: enhancePromptText,
             mode: activeMode,
-            systemPrompt: 'You are a prompt enhancement specialist. Take the user\'s simple prompt and make it more detailed, specific, and actionable. Return ONLY the enhanced prompt text, no explanations or prefixes.',
           }),
         });
         
@@ -322,7 +448,7 @@ export function AIAgent() {
         }
       }
       
-      // Step 2: Generate social media cards with images if in social mode
+      // Step 2: Generate response
       if (activeMode === 'social') {
         // Generate images for social media posts
         const imageResponse = await fetch('/api/agent/ai', {
@@ -337,7 +463,9 @@ export function AIAgent() {
         
         const imageData = await imageResponse.json();
         
-        // Generate captions for each image
+        // Generate captions with tone
+        const captionPrompt = `Based on this request: "${finalPrompt}", generate 3 unique and engaging social media captions with hashtags. ${captionToneInstruction || toneInstruction} Format as JSON array: [{"caption": "...", "hashtags": "#tag1 #tag2 ..."}]`;
+        
         const captionResponse = await fetch('/api/agent/ai', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -345,15 +473,13 @@ export function AIAgent() {
             action: 'chat',
             userId: user?.id,
             sessionId: session.id,
-            message: `Based on this request: "${finalPrompt}", generate 3 unique and engaging social media captions with hashtags. Format as JSON array: [{"caption": "...", "hashtags": "#tag1 #tag2 ..."}]`,
+            message: captionPrompt,
             mode: activeMode,
-            systemPrompt: 'You are a social media expert. Generate engaging, platform-appropriate captions. Return ONLY valid JSON array with 3 objects containing caption and hashtags.',
           }),
         });
         
         const captionData = await captionResponse.json();
         
-        // Parse captions
         let captions: Array<{ caption: string; hashtags: string }> = [];
         try {
           const captionText = captionData.response || '';
@@ -362,7 +488,6 @@ export function AIAgent() {
             captions = JSON.parse(jsonMatch[0]);
           }
         } catch {
-          // Fallback captions - will be overridden by image data if available
           captions = [
             { caption: 'Engaging content for your audience!', hashtags: '#socialmedia #content' },
             { caption: 'Share your story with the world!', hashtags: '#marketing #growth' },
@@ -370,18 +495,37 @@ export function AIAgent() {
           ];
         }
         
-        // Create social cards with all image data - prioritize captions from image data
-        const socialCards = (imageData.images || []).map((img: any, index: number) => ({
-          id: `card-${index}`,
-          image: img.data,
-          mimeType: img.mimeType || 'image/svg+xml',
-          description: img.description || '',
-          style: img.style || '',
-          caption: img.caption || captions[index]?.caption || `Creative post variation ${index + 1}`,
-          hashtags: img.hashtags || captions[index]?.hashtags || '#socialmedia #content',
-        }));
+        // Create social cards and try uploading images to Supabase
+        const socialCards = await Promise.all(
+          (imageData.images || []).map(async (img: any, index: number) => {
+            let storagePath: string | undefined;
+            let publicUrl: string | undefined;
+            
+            // Try to upload to Supabase storage
+            if (img.data && img.mimeType !== 'image/svg+xml') {
+              const uploadResult = await uploadImageToSupabase(
+                img.data, img.mimeType || 'image/png', session!.id, index
+              );
+              if (uploadResult) {
+                storagePath = uploadResult.storagePath;
+                publicUrl = uploadResult.publicUrl;
+              }
+            }
+            
+            return {
+              id: `card-${index}`,
+              image: img.data,
+              mimeType: img.mimeType || 'image/svg+xml',
+              description: img.description || '',
+              style: img.style || '',
+              caption: img.caption || captions[index]?.caption || `Creative post variation ${index + 1}`,
+              hashtags: img.hashtags || captions[index]?.hashtags || '#socialmedia #content',
+              storagePath,
+              publicUrl,
+            };
+          })
+        );
         
-        // Add assistant message with social cards
         const assistantMessage: ChatMessage = {
           id: generateId(),
           role: 'assistant',
@@ -397,26 +541,14 @@ export function AIAgent() {
         const finalMessages = [...updatedMessages, assistantMessage];
         setMessages(finalMessages);
         
-        // Update session
-        const updatedSession = {
-          ...session,
-          messages: finalMessages,
-          updatedAt: new Date().toISOString(),
-        };
-        
-        const updatedSessions = sessions.map(s => 
-          s.id === session!.id ? updatedSession : s
-        );
-        
-        if (!sessions.find(s => s.id === session!.id)) {
-          updatedSessions.unshift(updatedSession);
-        }
-        
+        const updatedSession = { ...session, messages: finalMessages, updatedAt: new Date().toISOString() };
+        const updatedSessions = sessions.map(s => s.id === session!.id ? updatedSession : s);
+        if (!sessions.find(s => s.id === session!.id)) updatedSessions.unshift(updatedSession);
         saveSessions(updatedSessions);
         setActiveSession(updatedSession);
         
       } else {
-        // Regular workflow mode - just chat
+        // Workflow mode
         const response = await fetch('/api/agent/ai', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -424,48 +556,28 @@ export function AIAgent() {
             action: 'chat',
             userId: user?.id,
             sessionId: session.id,
-            message: finalPrompt,
+            message: `${toneInstruction ? toneInstruction + ' ' : ''}${finalPrompt}`,
             mode: activeMode,
-            systemPrompt: MODES[activeMode].systemPrompt,
           }),
         });
         
         const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Failed to get response');
         
-        if (!response.ok) {
-          throw new Error(data.error || 'Failed to get response');
-        }
-        
-        // Add assistant message
         const assistantMessage: ChatMessage = {
           id: generateId(),
           role: 'assistant',
           content: data.response,
           timestamp: new Date().toISOString(),
-          metadata: {
-            mode: activeMode,
-            enhancedPrompt,
-          },
+          metadata: { mode: activeMode, enhancedPrompt },
         };
         
         const finalMessages = [...updatedMessages, assistantMessage];
         setMessages(finalMessages);
         
-        // Update session
-        const updatedSession = {
-          ...session,
-          messages: finalMessages,
-          updatedAt: new Date().toISOString(),
-        };
-        
-        const updatedSessions = sessions.map(s => 
-          s.id === session!.id ? updatedSession : s
-        );
-        
-        if (!sessions.find(s => s.id === session!.id)) {
-          updatedSessions.unshift(updatedSession);
-        }
-        
+        const updatedSession = { ...session, messages: finalMessages, updatedAt: new Date().toISOString() };
+        const updatedSessions = sessions.map(s => s.id === session!.id ? updatedSession : s);
+        if (!sessions.find(s => s.id === session!.id)) updatedSessions.unshift(updatedSession);
         saveSessions(updatedSessions);
         setActiveSession(updatedSession);
       }
@@ -476,7 +588,7 @@ export function AIAgent() {
     } finally {
       setIsProcessing(false);
     }
-  }, [activeSession, activeMode, messages, user, sessions, createSession, saveSessions, isProcessing, autoEnhancePrompt]);
+  }, [activeSession, activeMode, messages, user, sessions, createSession, saveSessions, isProcessing, autoEnhancePrompt, selectedTone, captionTone]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -486,6 +598,134 @@ export function AIAgent() {
   };
 
   const clearError = () => setError(null);
+
+  // ---- Filter sessions by mode ----
+  const workflowSessions = sessions.filter(s => s.mode === 'workflow');
+  const socialSessions = sessions.filter(s => s.mode === 'social');
+
+  // ---- Render tone picker ----
+  const renderTonePicker = () => {
+    const generalTones = tones.filter(t => t.tone_type === 'general' || t.tone_type === 'both');
+    const captionTones = tones.filter(t => t.tone_type === 'caption' || t.tone_type === 'both');
+    
+    return (
+      <AnimatePresence>
+        {showTonePicker && (
+          <motion.div
+            ref={tonePickerRef}
+            initial={{ opacity: 0, y: 8, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.95 }}
+            transition={{ duration: 0.15 }}
+            className="absolute bottom-full left-0 mb-2 w-80 bg-[#1a1b1e] border border-white/[0.08] rounded-xl shadow-2xl overflow-hidden z-50"
+          >
+            {/* Header */}
+            <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Palette className="w-4 h-4 text-[#25C6F7]" />
+                <span className="text-sm font-medium text-white">Prompt Tone</span>
+              </div>
+              <button onClick={() => setShowTonePicker(false)} className="text-neutral-400 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            
+            {/* General tones */}
+            <div className="p-3">
+              <p className="text-xs text-neutral-500 mb-2 uppercase tracking-wider">Prompt Tone</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {generalTones.map(tone => (
+                  <button
+                    key={tone.id}
+                    onClick={() => {
+                      setSelectedTone(selectedTone?.id === tone.id ? null : tone);
+                    }}
+                    className={`text-left px-3 py-2 rounded-lg text-xs transition-all ${
+                      selectedTone?.id === tone.id
+                        ? 'bg-[#25C6F7]/20 border border-[#25C6F7]/40 text-[#25C6F7]'
+                        : 'bg-white/[0.03] border border-transparent hover:bg-white/[0.06] text-neutral-300'
+                    }`}
+                  >
+                    <span className="font-medium">{tone.name}</span>
+                    {tone.is_custom && <span className="ml-1 text-[10px] text-[#9CF35B]">✦</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+            
+            {/* Caption tone (only in social mode) */}
+            {activeMode === 'social' && (
+              <div className="px-3 pb-3">
+                <p className="text-xs text-neutral-500 mb-2 uppercase tracking-wider">Caption Tone</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {captionTones.map(tone => (
+                    <button
+                      key={`caption-${tone.id}`}
+                      onClick={() => {
+                        setCaptionTone(captionTone?.id === tone.id ? null : tone);
+                      }}
+                      className={`text-left px-3 py-2 rounded-lg text-xs transition-all ${
+                        captionTone?.id === tone.id
+                          ? 'bg-[#9CF35B]/20 border border-[#9CF35B]/40 text-[#9CF35B]'
+                          : 'bg-white/[0.03] border border-transparent hover:bg-white/[0.06] text-neutral-300'
+                      }`}
+                    >
+                      <span className="font-medium">{tone.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {/* Custom tone form */}
+            <div className="px-3 pb-3 border-t border-white/[0.06] pt-3">
+              {showCustomToneForm ? (
+                <div className="space-y-2">
+                  <input
+                    value={customToneName}
+                    onChange={e => setCustomToneName(e.target.value)}
+                    placeholder="Tone name (e.g. My Brand Voice)"
+                    className="w-full px-3 py-2 bg-white/[0.03] border border-white/[0.08] rounded-lg text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#25C6F7]/50"
+                  />
+                  <textarea
+                    value={customToneDesc}
+                    onChange={e => setCustomToneDesc(e.target.value)}
+                    placeholder="Describe the tone (e.g. Friendly, expert, uses tech jargon...)"
+                    className="w-full px-3 py-2 bg-white/[0.03] border border-white/[0.08] rounded-lg text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#25C6F7]/50 resize-none"
+                    rows={2}
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={saveCustomTone}
+                      disabled={!customToneName.trim() || !customToneDesc.trim()}
+                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#25C6F7]/20 text-[#25C6F7] rounded-lg text-xs font-medium hover:bg-[#25C6F7]/30 disabled:opacity-40 transition-all"
+                    >
+                      <Save className="w-3 h-3" />
+                      Save Tone
+                    </button>
+                    <button
+                      onClick={() => { setShowCustomToneForm(false); setCustomToneName(''); setCustomToneDesc(''); }}
+                      className="px-3 py-1.5 text-neutral-400 hover:text-white text-xs"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setShowCustomToneForm(true)}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-white/[0.03] border border-dashed border-white/[0.1] rounded-lg text-xs text-neutral-400 hover:text-white hover:border-white/[0.2] transition-all"
+                >
+                  <PenTool className="w-3 h-3" />
+                  Create Custom Tone
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    );
+  };
 
   // Render empty state
   const renderEmptyState = () => (
@@ -500,10 +740,10 @@ export function AIAgent() {
         </div>
         <h2 className="text-2xl font-bold text-white mb-3">AI Creative Agent</h2>
         <p className="text-neutral-400 mb-8">
-          Create workflows, generate social media content, and automate your creative tasks.
+          Create automated workflows or generate social media content with AI-powered images.
         </p>
         
-        {/* Mode selector buttons */}
+        {/* Mode Selector */}
         <div className="flex gap-4 mb-8 justify-center">
           {Object.values(MODES).map((mode) => {
             const Icon = mode.icon;
@@ -511,15 +751,14 @@ export function AIAgent() {
             return (
               <button
                 key={mode.id}
-                onClick={() => setActiveMode(mode.id as 'workflow' | 'social')}
+                onClick={() => switchMode(mode.id as 'workflow' | 'social')}
                 className={`flex flex-col items-center gap-2 p-4 rounded-xl border transition-all ${
-                  isActive
-                    ? `border-[${mode.color}] bg-[${mode.color}]/10`
-                    : 'border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04]'
+                  isActive 
+                    ? `border-white/20 bg-white/[0.05]` 
+                    : 'border-transparent bg-white/[0.02] hover:bg-white/[0.04]'
                 }`}
-                style={isActive ? { borderColor: mode.color, backgroundColor: `${mode.color}10` } : {}}
               >
-                <div 
+                <div
                   className={`w-12 h-12 rounded-xl flex items-center justify-center`}
                   style={{ backgroundColor: isActive ? mode.color : '#374151' }}
                 >
@@ -532,13 +771,13 @@ export function AIAgent() {
             );
           })}
         </div>
-        
-        {/* Quick actions */}
+
+        {/* Quick Actions */}
         <div className="grid grid-cols-2 gap-3">
           {QUICK_ACTIONS[activeMode].map((action, index) => (
             <button
               key={index}
-              onClick={() => sendMessage(action.prompt)}
+              onClick={() => { setInputValue(action.prompt); }}
               className="flex items-center gap-3 p-4 rounded-xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] transition-all text-left"
             >
               <Sparkles className="w-5 h-5 text-[#25C6F7]" />
@@ -550,19 +789,17 @@ export function AIAgent() {
     </div>
   );
 
-  // Render chat messages
+  // Render messages
   const renderMessages = () => (
     <div className="flex-1 overflow-y-auto p-6 space-y-6">
-      <AnimatePresence>
-        {messages.map((message) => (
-          <motion.div
-            key={message.id}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-            className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
+      {messages.map((message, index) => (
+        <motion.div
+          key={message.id}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: index * 0.05 }}
+        >
+          <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[80%] ${message.role === 'user' ? 'order-2' : 'order-1'}`}>
               {message.role === 'assistant' && (
                 <div className="flex items-center gap-2 mb-2">
@@ -583,57 +820,57 @@ export function AIAgent() {
                   )}
                 </div>
               )}
+              
               <div className={`rounded-2xl p-4 ${
-                message.role === 'user'
-                  ? 'bg-[#25C6F7] text-white'
-                  : 'bg-white/[0.04] text-neutral-200'
+                message.role === 'user' 
+                  ? 'bg-[#25C6F7] text-white' 
+                  : 'bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm text-neutral-200'
               }`}>
                 {message.role === 'assistant' ? (
                   <>
-                    {/* Enhanced prompt indicator */}
                     {message.metadata?.enhancedPrompt && (
                       <div className="mb-3 p-2 bg-[#9CF35B]/10 border border-[#9CF35B]/30 rounded-lg">
                         <span className="text-xs text-[#9CF35B] font-medium">✨ Enhanced Prompt</span>
                       </div>
                     )}
                     
-                    {/* Regular text content */}
-                    <div 
+                    <div
                       className="prose prose-invert max-w-none"
                       dangerouslySetInnerHTML={{ __html: renderMarkdown(message.content) }}
                     />
                     
-                    {/* Social Media Cards */}
+                    {/* Social Cards */}
                     {message.metadata?.socialCards && message.metadata.socialCards.length > 0 && (
                       <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {message.metadata.socialCards.map((card, index) => (
+                        {message.metadata.socialCards.map((card, cardIndex) => (
                           <motion.div
                             key={card.id}
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: index * 0.1 }}
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ delay: cardIndex * 0.1 }}
                             className="bg-white/[0.03] rounded-xl overflow-hidden border border-white/[0.06] hover:border-white/[0.12] transition-colors"
                           >
-                            {/* Image */}
-                            {card.image && (
+                            {(card.image || card.publicUrl) && (
                               <div className="aspect-square bg-white/[0.03] border border-white/[0.06] relative">
                                 <img 
-                                  src={`data:${card.mimeType || 'image/svg+xml'};base64,${card.image}`}
-                                  alt={`Social post ${index + 1}`}
+                                  src={card.publicUrl || (card.mimeType?.includes('svg') 
+                                    ? `data:image/svg+xml;base64,${card.image}` 
+                                    : `data:${card.mimeType || 'image/png'};base64,${card.image}`)}
+                                  alt={card.description || 'Social media post'}
                                   className="w-full h-full object-cover"
                                 />
                                 <div className="absolute top-2 right-2 px-2 py-1 bg-black/70 rounded-full text-xs text-white">
-                                  Post {index + 1}
+                                  {card.style || `Post ${cardIndex + 1}`}
                                 </div>
                               </div>
                             )}
-                            {/* Concept Description */}
+                            
                             {card.description && (
                               <div className="p-3 bg-white/[0.03] border-b border-white/[0.06]">
                                 <p className="text-xs text-neutral-400 italic">{card.description}</p>
                               </div>
                             )}
-                            {/* Caption */}
+                            
                             <div className="p-4">
                               <p className="text-sm text-neutral-200 mb-2 line-clamp-3">
                                 {card.caption}
@@ -652,26 +889,17 @@ export function AIAgent() {
                 ) : (
                   <p className="whitespace-pre-wrap">{message.content}</p>
                 )}
-                
-                {/* Generated image (legacy) */}
-                {message.metadata?.generatedImage && (
-                  <div className="mt-4">
-                    <img 
-                      src={message.metadata.generatedImage} 
-                      alt="Generated" 
-                      className="rounded-lg max-w-full"
-                    />
-                  </div>
-                )}
               </div>
+              
               <span className="text-xs text-neutral-500 mt-1 block">
                 {new Date(message.timestamp).toLocaleTimeString()}
               </span>
             </div>
-          </motion.div>
-        ))}
-      </AnimatePresence>
-      
+          </div>
+        </motion.div>
+      ))}
+
+      {/* Loading state */}
       {isProcessing && (
         <div className="flex justify-start">
           <div className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm rounded-2xl p-4 min-w-[320px]">
@@ -696,16 +924,6 @@ export function AIAgent() {
                   'Polishing final content...',
                 ],
               },
-              {
-                status: 'Automating workflows',
-                lines: [
-                  'Mapping process steps...',
-                  'Optimizing task sequences...',
-                  'Setting up automations...',
-                  'Configuring triggers...',
-                  'Finalizing workflow...',
-                ],
-              },
             ]} />
           </div>
         </div>
@@ -715,6 +933,69 @@ export function AIAgent() {
     </div>
   );
 
+  // ---- Sidebar session group ----
+  const renderSessionGroup = (label: string, modeSessions: ChatSession[], modeKey: 'workflow' | 'social', expanded: boolean, setExpanded: (v: boolean) => void) => {
+    const ModeIcon = MODES[modeKey].icon;
+    const color = MODES[modeKey].color;
+    
+    return (
+      <div className="mb-2">
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-white/[0.03] transition-all text-left"
+        >
+          {expanded ? <ChevronDown className="w-3.5 h-3.5 text-neutral-500" /> : <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />}
+          <ModeIcon className="w-3.5 h-3.5" style={{ color }} />
+          <span className="text-xs font-medium text-neutral-300 flex-1">{label}</span>
+          <span className="text-[10px] text-neutral-500 bg-white/[0.05] px-1.5 py-0.5 rounded-full">{modeSessions.length}</span>
+        </button>
+        
+        <AnimatePresence>
+          {expanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="overflow-hidden"
+            >
+              <div className="space-y-0.5 pl-2">
+                {modeSessions.length === 0 ? (
+                  <p className="text-xs text-neutral-600 px-3 py-2">No conversations</p>
+                ) : (
+                  modeSessions.map((session) => (
+                    <div
+                      key={session.id}
+                      onClick={() => selectSession(session)}
+                      className={`w-full text-left p-2.5 rounded-lg transition-all group cursor-pointer ${
+                        activeSession?.id === session.id
+                          ? `bg-white/[0.06] border border-white/[0.1]`
+                          : 'hover:bg-white/[0.03] border border-transparent'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-white truncate">{session.title}</p>
+                          <p className="text-[10px] text-neutral-500">{session.messages?.length || 0} msgs</p>
+                        </div>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); deleteSession(session.id); }}
+                          className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-500/20 rounded transition-all"
+                        >
+                          <Trash2 className="w-3 h-3 text-red-400" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  };
+
   return (
     <div className="h-full flex bg-[#111214]">
       {/* Sidebar */}
@@ -722,15 +1003,16 @@ export function AIAgent() {
         {isSidebarOpen && (
           <motion.div
             initial={{ width: 0, opacity: 0 }}
-            animate={{ width: 280, opacity: 1 }}
+            animate={{ width: 260, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="h-full border-r border-white/[0.06] bg-white/[0.02] flex flex-col overflow-hidden"
           >
             {/* Sidebar Header */}
-            <div className="p-4 border-b border-white/[0.06]">
+            <div className="p-3 border-b border-white/[0.06]">
               <Button
-                className="w-full bg-gradient-to-r from-[#25C6F7] to-[#1a9fd4] text-white font-medium"
+                className="w-full bg-gradient-to-r from-[#25C6F7] to-[#1a9fd4] text-white font-medium text-sm"
+                size="sm"
                 startContent={<Plus className="w-4 h-4" />}
                 onPress={createSession}
               >
@@ -738,7 +1020,24 @@ export function AIAgent() {
               </Button>
             </div>
             
-            {/* Sessions List */}
+            {/* Mode Filter Tabs */}
+            <div className="px-3 pt-3 pb-1 flex gap-1">
+              {(['all', 'workflow', 'social'] as const).map((filter) => (
+                <button
+                  key={filter}
+                  onClick={() => setSidebarFilter(filter)}
+                  className={`flex-1 text-[10px] font-medium py-1.5 px-2 rounded-md transition-all capitalize ${
+                    sidebarFilter === filter
+                      ? 'bg-white/[0.08] text-white'
+                      : 'text-neutral-500 hover:text-neutral-300 hover:bg-white/[0.03]'
+                  }`}
+                >
+                  {filter === 'all' ? 'All' : MODES[filter].name}
+                </button>
+              ))}
+            </div>
+            
+            {/* Sessions List - Grouped by Mode */}
             <ScrollShadow className="flex-1 p-2">
               {sessions.length === 0 ? (
                 <div className="text-center py-8">
@@ -746,49 +1045,14 @@ export function AIAgent() {
                   <p className="text-sm text-neutral-500">No conversations yet</p>
                 </div>
               ) : (
-                <div className="space-y-1">
-                  {sessions.map((session) => {
-                    const ModeIcon = MODES[session.mode || 'workflow'].icon;
-                    const modeColor = MODES[session.mode || 'workflow'].color;
-                    return (
-                      <div
-                        key={session.id}
-                        onClick={() => selectSession(session)}
-                        className={`w-full text-left p-3 rounded-xl transition-all group cursor-pointer ${
-                          activeSession?.id === session.id
-                            ? 'bg-[#25C6F7]/10 border border-[#25C6F7]/30'
-                            : 'hover:bg-white/[0.03] border border-transparent'
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <div 
-                            className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                            style={{ backgroundColor: `${modeColor}20` }}
-                          >
-                            <ModeIcon className="w-4 h-4" style={{ color: modeColor }} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-white truncate">
-                              {session.title}
-                            </p>
-                            <p className="text-xs text-neutral-500">
-                              {session.messages?.length || 0} messages
-                            </p>
-                          </div>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              deleteSession(session.id);
-                            }}
-                            className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-500/20 rounded transition-all"
-                          >
-                            <Trash2 className="w-4 h-4 text-red-400" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <>
+                  {(sidebarFilter === 'all' || sidebarFilter === 'workflow') && (
+                    renderSessionGroup('Workflow Automation', workflowSessions, 'workflow', workflowExpanded, setWorkflowExpanded)
+                  )}
+                  {(sidebarFilter === 'all' || sidebarFilter === 'social') && (
+                    renderSessionGroup('Social Media', socialSessions, 'social', socialExpanded, setSocialExpanded)
+                  )}
+                </>
               )}
             </ScrollShadow>
           </motion.div>
@@ -810,7 +1074,6 @@ export function AIAgent() {
             </Button>
             <h1 className="text-lg font-semibold text-white">AI Agent</h1>
             
-            {/* Error display */}
             {error && (
               <div className="flex items-center gap-2 px-3 py-1 bg-red-500/10 border border-red-500/30 rounded-lg">
                 <AlertCircle className="w-4 h-4 text-red-400" />
@@ -829,8 +1092,6 @@ export function AIAgent() {
                 {MODES[activeMode].name}
               </span>
             </div>
-            
-            {/* Connector Dropdown */}
             <ConnectorDropdown agentType="ai" />
           </div>
         </div>
@@ -838,27 +1099,59 @@ export function AIAgent() {
         {/* Chat Area */}
         {messages.length === 0 && !isProcessing ? renderEmptyState() : renderMessages()}
         
-        {/* Input Area - Fixed at bottom */}
+        {/* Input Area */}
         <div className="flex-shrink-0 p-4 border-t border-white/[0.06]">
           <div className="max-w-4xl mx-auto">
             <div className="relative flex flex-col rounded-xl bg-white/[0.03] border border-white/[0.06] focus-within:border-[#25C6F7]/50 transition-colors">
-              {/* Input Header with Auto-Enhance Toggle */}
-              <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.06]/50">
-                <span className="text-xs text-neutral-400">AI Assistant</span>
-                <button
-                  onClick={() => setAutoEnhancePrompt(!autoEnhancePrompt)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
-                    autoEnhancePrompt 
-                      ? 'bg-[#9CF35B]/20 text-[#9CF35B] border border-[#9CF35B]/30' 
-                      : 'bg-gray-700/50 text-neutral-400 hover:bg-gray-700'
-                  }`}
-                >
-                  <Zap className={`w-3.5 h-3.5 ${autoEnhancePrompt ? 'text-[#9CF35B]' : 'text-neutral-500'}`} />
-                  Auto-Enhance
-                  <div className={`w-8 h-4 rounded-full transition-colors relative ${autoEnhancePrompt ? 'bg-[#9CF35B]' : 'bg-gray-600'}`}>
-                    <div className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all ${autoEnhancePrompt ? 'left-4' : 'left-0.5'}`} />
+              {/* Input Header with Auto-Enhance & Tone */}
+              <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.04]">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-neutral-500">AI Assistant</span>
+                  {selectedTone && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#25C6F7]/15 text-[#25C6F7]">
+                      {selectedTone.name}
+                    </span>
+                  )}
+                  {captionTone && activeMode === 'social' && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#9CF35B]/15 text-[#9CF35B]">
+                      Caption: {captionTone.name}
+                    </span>
+                  )}
+                </div>
+                
+                <div className="flex items-center gap-2">
+                  {/* Tone Picker Button */}
+                  <div className="relative">
+                    <button
+                      onClick={() => setShowTonePicker(!showTonePicker)}
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                        selectedTone || captionTone
+                          ? 'bg-[#25C6F7]/20 text-[#25C6F7] border border-[#25C6F7]/30'
+                          : 'bg-white/[0.03] text-neutral-400 hover:bg-white/[0.06] border border-transparent'
+                      }`}
+                    >
+                      <Type className="w-3.5 h-3.5" />
+                      Tone
+                    </button>
+                    {renderTonePicker()}
                   </div>
-                </button>
+                  
+                  {/* Auto-Enhance Toggle */}
+                  <button
+                    onClick={() => setAutoEnhancePrompt(!autoEnhancePrompt)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                      autoEnhancePrompt 
+                        ? 'bg-[#9CF35B]/20 text-[#9CF35B] border border-[#9CF35B]/30' 
+                        : 'bg-white/[0.03] text-neutral-400 hover:bg-white/[0.06] border border-transparent'
+                    }`}
+                  >
+                    <Zap className={`w-3.5 h-3.5 ${autoEnhancePrompt ? 'text-[#9CF35B]' : 'text-neutral-500'}`} />
+                    Enhance
+                    <div className={`w-7 h-3.5 rounded-full transition-colors relative ${autoEnhancePrompt ? 'bg-[#9CF35B]' : 'bg-gray-600'}`}>
+                      <div className={`absolute top-0.5 w-2.5 h-2.5 rounded-full bg-white transition-all ${autoEnhancePrompt ? 'left-3.5' : 'left-0.5'}`} />
+                    </div>
+                  </button>
+                </div>
               </div>
               
               <textarea
@@ -882,11 +1175,12 @@ export function AIAgent() {
                     return (
                       <button
                         key={mode.id}
-                        onClick={() => setActiveMode(mode.id as 'workflow' | 'social')}
+                        onClick={() => switchMode(mode.id as 'workflow' | 'social')}
                         className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all"
                         style={{
-                          backgroundColor: isActive ? mode.color : '#374151',
+                          backgroundColor: isActive ? mode.color : 'rgba(255,255,255,0.03)',
                           color: isActive ? (mode.id === 'social' ? '#111827' : '#fff') : '#9ca3af',
+                          border: isActive ? 'none' : '1px solid rgba(255,255,255,0.06)',
                         }}
                       >
                         <Icon className="w-3.5 h-3.5" />
@@ -900,7 +1194,7 @@ export function AIAgent() {
                   isIconOnly
                   size="sm"
                   style={{
-                    backgroundColor: inputValue.trim() ? MODES[activeMode].color : '#374151',
+                    backgroundColor: inputValue.trim() ? MODES[activeMode].color : 'rgba(255,255,255,0.05)',
                     color: inputValue.trim() ? (activeMode === 'social' ? '#111827' : '#fff') : '#9ca3af',
                   }}
                   onPress={() => sendMessage(inputValue)}
