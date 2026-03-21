@@ -244,12 +244,12 @@ export function TopNavigation() {
             <DropdownTrigger>
               <Avatar
                 as="button"
-                className="transition-transform ring-2 ring-transparent hover:ring-[#E93841]/50"
+                className="transition-transform ring-2 ring-transparent hover:ring-[#9CF35B]/50"
                 name={user?.name}
                 size="sm"
                 src={user?.avatar}
                 classNames={{
-                  base: "bg-gradient-to-br from-[#E93841] to-[#7dc959]",
+                  base: "bg-gradient-to-br from-[#9CF35B] to-[#7dc959]",
                   name: "text-gray-900 font-medium"
                 }}
               />
@@ -275,7 +275,7 @@ export function TopNavigation() {
                       size="md"
                       src={user?.avatar}
                       classNames={{
-                        base: "bg-gradient-to-br from-[#E93841] to-[#7dc959]",
+                        base: "bg-gradient-to-br from-[#9CF35B] to-[#7dc959]",
                         name: "text-gray-900 font-semibold"
                       }}
                     />
@@ -394,18 +394,18 @@ export function TopNavigation() {
                   <DropdownItem
                     key={`workspace-${workspace.id}`}
                     startContent={
-                      <div className="w-6 h-6 rounded bg-gradient-to-br from-[#E93841] to-[#7dc959] flex items-center justify-center">
+                      <div className="w-6 h-6 rounded bg-gradient-to-br from-[#9CF35B] to-[#7dc959] flex items-center justify-center">
                         <Building2 className="w-3.5 h-3.5 text-gray-900" />
                       </div>
                     }
                     endContent={
                       currentWorkspace?.id === workspace.id ? (
-                        <Check className="w-4 h-4 text-[#E93841]" />
+                        <Check className="w-4 h-4 text-[#9CF35B]" />
                       ) : null
                     }
                     onClick={() => setCurrentWorkspace(workspace)}
                     className={`text-gray-800 dark:text-gray-200 ${
-                      currentWorkspace?.id === workspace.id ? 'bg-[#E93841]/10' : ''
+                      currentWorkspace?.id === workspace.id ? 'bg-[#9CF35B]/10' : ''
                     }`}
                   >
                     {workspace.name}
@@ -415,9 +415,9 @@ export function TopNavigation() {
               <DropdownSection showDivider>
                 <DropdownItem
                   key="add-workspace"
-                  startContent={<Plus className="w-4 h-4 text-[#E93841]" />}
+                  startContent={<Plus className="w-4 h-4 text-[#9CF35B]" />}
                   onClick={() => setIsWorkspaceModalOpen(true)}
-                  className="text-[#E93841]"
+                  className="text-[#9CF35B]"
                 >
                   Create new workspace
                 </DropdownItem>
@@ -474,7 +474,7 @@ export function TopNavigation() {
               Cancel
             </Button>
             <Button 
-              className="bg-gradient-to-r from-[#E93841] to-[#7dc959] text-gray-900 font-medium"
+              className="bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-gray-900 font-medium"
               onPress={() => {
                 if (newWorkspaceName.trim() && addWorkspace) {
                   addWorkspace({

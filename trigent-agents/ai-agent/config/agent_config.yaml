@@ -1,0 +1,94 @@
+# AI Agent Configuration
+
+agent:
+  name: "TrigentAI Creative AI Agent"
+  description: "An intelligent creative assistant that helps users automate workflows, generate social media content with AI-powered images, and manage creative tasks."
+  version: "1.0.0"
+
+# Model Configuration  
+model:
+  provider: "google"
+  text_model: "gemini-2.5-flash"
+  image_model: "imagen-3.0-generate-002"
+  temperature: 0.8
+  max_tokens: 8192
+  top_p: 0.95
+  builtin_tools:
+    google_search: false
+    code_execution: false
+
+# Agent Modes
+modes:
+  workflow:
+    name: "Workflow Automation"
+    description: "Create and manage automated business workflows"
+    color: "#25C6F7"
+  social:
+    name: "Social Media"
+    description: "Generate social media content with AI images"
+    color: "#9CF35B"
+
+# Agent Capabilities
+capabilities:
+  - workflow_automation
+  - social_media_generation
+  - image_generation
+  - content_calendar
+  - prompt_enhancement
+  - web_search
+
+# Tools Configuration
+tools:
+  web_search_tool:
+    enabled: true
+    max_results: 10
+    provider: "duckduckgo"
+
+  image_generation_tool:
+    enabled: true
+    model: "imagen-3.0-generate-002"
+    default_count: 3
+    aspect_ratios:
+      - "1:1"
+      - "16:9"
+      - "9:16"
+    safety_filter: "block_few"
+    person_generation: "allow_adult"
+
+  content_generation_tool:
+    enabled: true
+    platforms:
+      - linkedin
+      - twitter
+      - instagram
+      - facebook
+    features:
+      - captions
+      - hashtags
+      - content_calendar
+      - posting_schedule
+
+  workflow_tool:
+    enabled: true
+    templates:
+      - email_campaign
+      - customer_onboarding
+      - lead_nurturing
+      - report_automation
+      - social_media_schedule
+
+# Memory Configuration
+memory:
+  enabled: true
+  type: "conversation"
+  max_turns: 20
+
+# Logging
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# Rate Limiting
+rate_limits:
+  requests_per_minute: 60
+  tokens_per_minute: 100000

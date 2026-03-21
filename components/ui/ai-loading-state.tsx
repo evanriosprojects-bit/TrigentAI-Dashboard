@@ -96,9 +96,9 @@ const LoadingAnimation = ({ progress }: { progress: number }) => (
         strokeDasharray="18% 40%"
         mask="url(#progress-mask)"
       >
-        <circle r="150" cx="120" cy="120" stroke="#E93841" opacity="0.95" />
+        <circle r="150" cx="120" cy="120" stroke="#9CF35B" opacity="0.95" />
         <circle r="130" cx="120" cy="120" stroke="#25C6F7" opacity="0.95" />
-        <circle r="110" cx="120" cy="120" stroke="#E93841" opacity="0.95" />
+        <circle r="110" cx="120" cy="120" stroke="#9CF35B" opacity="0.95" />
         <circle r="90" cx="120" cy="120" stroke="#A855F7" opacity="0.95" />
         <circle r="70" cx="120" cy="120" stroke="#FACC15" opacity="0.95" />
         <circle r="50" cx="120" cy="120" stroke="#EC4899" opacity="0.95" />

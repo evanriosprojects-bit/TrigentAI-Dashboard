@@ -335,7 +335,7 @@ export function SettingsPage() {
               <div className="relative">
                 {/* Cover Image */}
                 <div 
-                  className="h-40 bg-gradient-to-br from-[#E93841]/20 via-[#0d0e0a] to-[#25C6F7]/10 relative"
+                  className="h-40 bg-gradient-to-br from-[#9CF35B]/20 via-[#0d0e0a] to-[#25C6F7]/10 relative"
                   style={coverImage ? { 
                     backgroundImage: `url(${coverImage})`,
                     backgroundSize: 'cover',
@@ -375,7 +375,7 @@ export function SettingsPage() {
                       className="hidden" 
                     />
                     <button 
-                      className="absolute bottom-0 right-0 w-8 h-8 bg-[#E93841] rounded-full flex items-center justify-center text-gray-900 hover:bg-[#c72d35] transition-colors"
+                      className="absolute bottom-0 right-0 w-8 h-8 bg-[#9CF35B] rounded-full flex items-center justify-center text-gray-900 hover:bg-[#8ae34a] transition-colors"
                       onClick={() => avatarInputRef.current?.click()}
                     >
                       <Camera className="w-4 h-4" />
@@ -400,7 +400,7 @@ export function SettingsPage() {
                     </Button>
                     <Button
                       size="sm"
-                      className="bg-[#E93841] text-gray-900 font-medium hover:bg-[#c72d35]"
+                      className="bg-[#9CF35B] text-gray-900 font-medium hover:bg-[#8ae34a]"
                       onPress={() => avatarInputRef.current?.click()}
                     >
                       Upload new photo
@@ -420,7 +420,7 @@ export function SettingsPage() {
                         onChange={(e) => setProfile({ ...profile, name: e.target.value })}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                         }}
                       />
                     </div>
@@ -441,7 +441,7 @@ export function SettingsPage() {
                           classNames={{
                             base: 'flex-1',
                             input: 'text-white',
-                            inputWrapper: 'bg-white/[0.03] border border-white/[0.06] rounded-l-none hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                            inputWrapper: 'bg-white/[0.03] border border-white/[0.06] rounded-l-none hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                           }}
                         />
                       </div>
@@ -459,7 +459,7 @@ export function SettingsPage() {
                         minRows={3}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                         }}
                       />
                       <p className="text-xs text-neutral-500 mt-1">Brief description for your profile.</p>
@@ -477,9 +477,9 @@ export function SettingsPage() {
                             onClose={() => handleRemoveSkill(skill)}
                             variant="flat"
                             classNames={{
-                              base: 'bg-[#E93841]/10 border border-[#E93841]/30',
-                              content: 'text-[#E93841] text-sm',
-                              closeButton: 'text-[#E93841]/70 hover:text-[#E93841]'
+                              base: 'bg-[#9CF35B]/10 border border-[#9CF35B]/30',
+                              content: 'text-[#9CF35B] text-sm',
+                              closeButton: 'text-[#9CF35B]/70 hover:text-[#9CF35B]'
                             }}
                           >
                             {skill}
@@ -494,12 +494,12 @@ export function SettingsPage() {
                           onKeyDown={(e) => e.key === 'Enter' && handleAddSkill()}
                           classNames={{
                             input: 'text-white',
-                            inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                            inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                           }}
                         />
                         <Button
                           isIconOnly
-                          className="bg-[#E93841]/10 text-[#E93841] border border-[#E93841]/30"
+                          className="bg-[#9CF35B]/10 text-[#9CF35B] border border-[#9CF35B]/30"
                           onPress={handleAddSkill}
                         >
                           <Plus className="w-4 h-4" />
@@ -518,7 +518,7 @@ export function SettingsPage() {
                         onChange={(e) => setProfile({ ...profile, company: e.target.value })}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                         }}
                       />
                     </div>
@@ -534,7 +534,7 @@ export function SettingsPage() {
                         onChange={(e) => setProfile({ ...profile, role: e.target.value })}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                         }}
                       />
                     </div>
@@ -551,7 +551,7 @@ export function SettingsPage() {
                         startContent={<Globe className="w-4 h-4 text-neutral-500" />}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                         }}
                       />
                     </div>
@@ -568,7 +568,7 @@ export function SettingsPage() {
                         startContent={<MapPin className="w-4 h-4 text-neutral-500" />}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                         }}
                       />
                       <Select
@@ -601,7 +601,7 @@ export function SettingsPage() {
                         startContent={<Linkedin className="w-4 h-4 text-[#0A66C2]" />}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                         }}
                       />
                       <Input
@@ -611,7 +611,7 @@ export function SettingsPage() {
                         startContent={<Github className="w-4 h-4 text-neutral-400" />}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                         }}
                       />
                       <Input
@@ -621,7 +621,7 @@ export function SettingsPage() {
                         startContent={<Twitter className="w-4 h-4 text-neutral-400" />}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
                         }}
                       />
                     </div>
@@ -679,7 +679,7 @@ export function SettingsPage() {
                           <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-medium">Goals</span>
                           <div className="flex flex-wrap gap-2 mt-2">
                             {onboardingData.goals.primaryGoals.map((goal: string) => (
-                              <span key={goal} className="text-xs px-2.5 py-1 rounded-full bg-[#E93841]/10 text-[#E93841] border border-[#E93841]/20 capitalize">
+                              <span key={goal} className="text-xs px-2.5 py-1 rounded-full bg-[#9CF35B]/10 text-[#9CF35B] border border-[#9CF35B]/20 capitalize">
                                 {goal.replace(/-/g, ' ')}
                               </span>
                             ))}

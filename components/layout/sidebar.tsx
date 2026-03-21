@@ -156,7 +156,7 @@ export function Sidebar() {
               variant="light"
               size="sm"
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="absolute -right-3 top-1/2 -translate-y-1/2 bg-white dark:bg-white/[0.04] border border-gray-200 dark:border-gray-700 shadow-md hover:shadow-lg text-gray-700 dark:text-gray-300 hover:text-[#E93841] dark:hover:text-[#E93841] z-50 rounded-full w-6 h-6 min-w-6 p-0"
+              className="absolute -right-3 top-1/2 -translate-y-1/2 bg-white dark:bg-white/[0.04] border border-gray-200 dark:border-gray-700 shadow-md hover:shadow-lg text-gray-700 dark:text-gray-300 hover:text-[#9CF35B] dark:hover:text-[#9CF35B] z-50 rounded-full w-6 h-6 min-w-6 p-0"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </Button>
@@ -194,8 +194,8 @@ export function Sidebar() {
                         sidebarCollapsed ? 'min-w-[44px]' : 'justify-start',
                         isActive
                           ? sidebarCollapsed 
-                            ? 'bg-[#E93841]/10 text-[#E93841]'
-                            : 'bg-[#E93841]/10 text-[#E93841] border-r-2 border-[#E93841]'
+                            ? 'bg-[#9CF35B]/10 text-[#9CF35B]'
+                            : 'bg-[#9CF35B]/10 text-[#9CF35B] border-r-2 border-[#9CF35B]'
                           : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.06]'
                       )}
                       variant="light"
@@ -283,7 +283,7 @@ export function Sidebar() {
                             ? "bg-red-500" 
                             : trialDaysLeft <= 3 
                               ? "bg-orange-500" 
-                              : "bg-[#E93841]",
+                              : "bg-[#9CF35B]",
                           track: "bg-gray-700"
                         }}
                       />
@@ -300,7 +300,7 @@ export function Sidebar() {
                     {/* CTA Button */}
                     <Button
                       size="sm"
-                      className="w-full h-8 bg-[#E93841] text-gray-900 font-medium text-xs hover:bg-[#8ae34a]"
+                      className="w-full h-8 bg-[#9CF35B] text-gray-900 font-medium text-xs hover:bg-[#8ae34a]"
                       endContent={<ArrowRight className="w-3.5 h-3.5" />}
                       onClick={() => setActiveAgent('settings')}
                     >
@@ -341,7 +341,7 @@ export function Sidebar() {
                     </div>
                     <Button
                       size="sm"
-                      className="h-6 px-2 bg-[#E93841] text-gray-900 font-medium text-xs hover:bg-[#8ae34a] min-w-0"
+                      className="h-6 px-2 bg-[#9CF35B] text-gray-900 font-medium text-xs hover:bg-[#8ae34a] min-w-0"
                       onClick={(e) => {
                         e.stopPropagation();
                         setActiveAgent('settings');
@@ -355,8 +355,8 @@ export function Sidebar() {
             )}
 
             {user?.subscription?.type === 'pro' && (
-              <div className="p-3 bg-[#E93841]/10 border border-[#E93841]/20 rounded-xl text-center">
-                <p className="text-xs font-medium text-[#E93841]">
+              <div className="p-3 bg-[#9CF35B]/10 border border-[#9CF35B]/20 rounded-xl text-center">
+                <p className="text-xs font-medium text-[#9CF35B]">
                   ✨ Pro Plan Active
                 </p>
               </div>
