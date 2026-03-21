@@ -44,7 +44,6 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useAuthStore, useAppStore } from '@/lib/store';
-import { useOnboardingStore } from '@/lib/onboarding-store';
 import { useSupabaseAuth } from '@/lib/hooks/use-supabase-auth';
 
 export function TopNavigation() {
@@ -57,7 +56,6 @@ export function TopNavigation() {
   const { theme, setTheme } = useTheme();
   const { user, logout, workspaces, currentWorkspace, setCurrentWorkspace, addWorkspace } = useAuthStore();
   const { sidebarCollapsed, setSidebarCollapsed, setActiveAgent } = useAppStore();
-  const { resetOnboarding } = useOnboardingStore();
   const { signOut } = useSupabaseAuth();
   const { isTrialExpired, getTrialDaysLeft } = useAuthStore();
 
@@ -67,9 +65,7 @@ export function TopNavigation() {
 
   const handleLogout = async () => {
     try {
-      // Clear onboarding state
-      resetOnboarding();
-      // Clear auth store
+      // Clear auth store (do NOT reset onboarding — Supabase re-checks it on next login)
       logout();
       // Sign out from Supabase (this also redirects)
       await signOut();

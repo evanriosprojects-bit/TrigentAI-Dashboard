@@ -5,7 +5,7 @@ import { Button, ScrollShadow, Input } from '@heroui/react';
 import {
   Send, Plus, Trash2, PanelLeftClose, PanelLeft, Sparkles, Bot,
   ChevronDown, ChevronRight, MapPin, Globe, Building2, TrendingUp,
-  BarChart3, Target, Zap, Search,
+  BarChart3, Target, Zap, Search, Edit2, Check,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -186,6 +186,8 @@ export function CompetitiveAnalysis() {
   );
   const [activeScope, setActiveScope] = useState<Scope>('local');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [editingAnalysisId, setEditingAnalysisId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
   const [expandedScopes, setExpandedScopes] = useState<Record<Scope, boolean>>({
     local: true,
     regional: true,
@@ -208,9 +210,12 @@ export function CompetitiveAnalysis() {
     setAnalyses(loaded);
   }, []);
 
-  // Auto-scroll
+  // Auto-scroll — instant when loading history, smooth for new messages
+  const prevMessagesLengthRef = useRef(0);
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const behavior = messages.length > prevMessagesLengthRef.current + 1 ? 'instant' : 'smooth';
+    prevMessagesLengthRef.current = messages.length;
+    messagesEndRef.current?.scrollIntoView({ behavior: behavior as ScrollBehavior });
   }, [messages, isProcessing]);
 
   // Auto-resize textarea
@@ -318,6 +323,23 @@ export function CompetitiveAnalysis() {
     },
     [analyses, activeAnalysis],
   );
+
+  const saveAnalysisTitle = useCallback(() => {
+    if (!editingAnalysisId || !editingTitle.trim()) {
+      setEditingAnalysisId(null);
+      return;
+    }
+    const updated = analyses.map(a =>
+      a.id === editingAnalysisId ? { ...a, title: editingTitle.trim() } : a
+    );
+    setAnalyses(updated);
+    saveAnalyses(updated);
+    if (activeAnalysis?.id === editingAnalysisId) {
+      setActiveAnalysis(prev => prev ? { ...prev, title: editingTitle.trim() } : null);
+    }
+    setEditingAnalysisId(null);
+    setEditingTitle('');
+  }, [editingAnalysisId, editingTitle, analyses, activeAnalysis]);
 
   const sendMessage = useCallback(
     async (overrideMessage?: string) => {
@@ -603,7 +625,8 @@ export function CompetitiveAnalysis() {
 
   // ---- Messages ----
   const renderMessages = () => (
-    <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-5 max-w-4xl mx-auto w-full">
+    <div className="flex-1 overflow-y-auto">
+    <div className="p-3 sm:p-6 space-y-4 sm:space-y-5 max-w-4xl mx-auto w-full">
       {messages.map((message, index) => (
         <motion.div
           key={message.id}
@@ -681,6 +704,7 @@ export function CompetitiveAnalysis() {
 
       <div ref={messagesEndRef} />
     </div>
+    </div>
   );
 
   // ---- Sidebar session group ----
@@ -732,50 +756,51 @@ export function CompetitiveAnalysis() {
                         : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.03] border border-transparent'
                     }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium text-gray-900 dark:text-white truncate">
-                          {analysis.title}
-                        </p>
-                        <p className="text-[10px] text-neutral-400 dark:text-neutral-500">
-                          {analysis.location || analysis.industry || `${analysis.messages?.length || 0} msgs`}
-                        </p>
+                    {editingAnalysisId === analysis.id ? (
+                      <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="text"
+                          value={editingTitle}
+                          onChange={(e) => setEditingTitle(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && saveAnalysisTitle()}
+                          className="flex-1 bg-black/[0.06] dark:bg-white/[0.06] rounded px-2 py-1 text-xs text-gray-900 dark:text-white focus:outline-none"
+                          autoFocus
+                        />
+                        <button onClick={(e) => { e.stopPropagation(); saveAnalysisTitle(); }} className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.06] rounded">
+                          <Check className="w-3 h-3 text-green-400" />
+                        </button>
                       </div>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteConfirmId(analysis.id);
-                        }}
-                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-500/20 rounded transition-all"
-                      >
-                        <Trash2 className="w-3 h-3 text-red-400" />
-                      </button>
-                    </div>
-                    {deleteConfirmId === analysis.id && (
-                      <div
-                        className="mt-1.5 flex items-center gap-1.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
+                    ) : deleteConfirmId === analysis.id ? (
+                      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                         <span className="text-[10px] text-neutral-400 flex-1">Delete?</span>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteAnalysis(analysis.id);
-                          }}
-                          className="text-[10px] px-2 py-0.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded"
-                        >
-                          Yes
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteConfirmId(null);
-                          }}
-                          className="text-[10px] px-2 py-0.5 bg-black/[0.06] dark:bg-white/[0.06] text-neutral-400 rounded"
-                        >
-                          No
-                        </button>
+                        <button onClick={(e) => { e.stopPropagation(); deleteAnalysis(analysis.id); }} className="text-[10px] px-2 py-0.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded">Yes</button>
+                        <button onClick={(e) => { e.stopPropagation(); setDeleteConfirmId(null); }} className="text-[10px] px-2 py-0.5 bg-black/[0.06] dark:bg-white/[0.06] text-neutral-400 rounded">No</button>
                       </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium text-gray-900 dark:text-white truncate">{analysis.title}</p>
+                            <p className="text-[10px] text-neutral-400 dark:text-neutral-500">
+                              {analysis.location || analysis.industry || `${analysis.messages?.length || 0} msgs`}
+                            </p>
+                          </div>
+                          <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-opacity">
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setEditingAnalysisId(analysis.id); setEditingTitle(analysis.title); }}
+                              className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.06] rounded"
+                            >
+                              <Edit2 className="w-3 h-3 text-neutral-400" />
+                            </button>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setDeleteConfirmId(analysis.id); }}
+                              className="p-1 hover:bg-red-500/20 rounded"
+                            >
+                              <Trash2 className="w-3 h-3 text-red-400" />
+                            </button>
+                          </div>
+                        </div>
+                      </>
                     )}
                   </div>
                 ))}

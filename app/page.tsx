@@ -12,7 +12,7 @@ import { TrigentLogo } from '@/components/ui/trigent-logo';
 import { DatabaseService } from '@/lib/database';
 
 // Maximum time to show loading spinner (in milliseconds)
-const MAX_LOADING_TIME = 1500; // 1.5 seconds max
+const MAX_LOADING_TIME = 3000; // 3 seconds max — give Supabase time to confirm onboarding status
 
 export default function Home() {
   const { isAuthenticated } = useAuthStore();

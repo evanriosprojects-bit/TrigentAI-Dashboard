@@ -276,6 +276,13 @@ export function BIAgent() {
       }
     }
 
+    // Client-side size check — Vercel API route limit is ~4.5MB
+    const MAX_CLIENT_SIZE = 4.5 * 1024 * 1024;
+    if (file.size > MAX_CLIENT_SIZE) {
+      setError(`File too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Maximum upload size is 4.5MB. Try compressing or splitting the file.`);
+      return;
+    }
+
     setIsUploading(true);
     try {
       const formData = new FormData();
@@ -662,7 +669,7 @@ export function BIAgent() {
           <p className="text-gray-400">
             {isDragActive ? 'Drop files here...' : 'Drop files here or click to upload'}
           </p>
-          <p className="text-gray-500 text-sm mt-1">CSV, Excel, PDF, Word, PowerPoint, JSON, TXT · up to 100MB</p>
+          <p className="text-gray-500 text-sm mt-1">CSV, Excel, PDF, Word, PowerPoint, JSON, TXT · up to 4.5MB</p>
         </div>
 
         <div className="flex flex-wrap justify-center gap-2">
@@ -1191,7 +1198,7 @@ export function BIAgent() {
           <div className="bg-gray-900 border-2 border-dashed border-[#E93841] rounded-2xl p-8 text-center">
             <Upload className="w-12 h-12 mx-auto mb-4 text-[#E93841]" />
             <p className="text-xl font-semibold text-white">Drop files here</p>
-            <p className="text-gray-400 mt-2">CSV, Excel, PDF, Word, PowerPoint, JSON, TXT · up to 100MB</p>
+            <p className="text-gray-400 mt-2">CSV, Excel, PDF, Word, PowerPoint, JSON, TXT · up to 4.5MB</p>
           </div>
         </div>
       )}

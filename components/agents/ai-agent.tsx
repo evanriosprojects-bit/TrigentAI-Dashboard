@@ -160,16 +160,25 @@ const QUICK_ACTIONS = {
 
 // Detect if user wants to GENERATE posts vs just chatting
 const isGenerationIntent = (message: string): boolean => {
-  const lower = message.toLowerCase();
+  const lower = message.toLowerCase().trim();
+
+  // Short messages that clearly request images/content
+  const shortImageRequests = ['images', 'images?', 'images??', 'image', 'image?', 'photos', 'visuals', 'pics', 'pictures'];
+  if (shortImageRequests.some(kw => lower === kw || lower.startsWith(kw + ' ') || lower.endsWith(' ' + kw))) return true;
+
   const generateKeywords = [
-    'generate', 'create', 'make', 'design', 'build', 'produce',
-    'write a post', 'draft a post', 'social media post', 'instagram post',
-    'facebook post', 'twitter post', 'linkedin post', 'x post',
-    'create content', 'generate content', 'make content',
-    'create image', 'generate image', 'make image',
-    'create a', 'generate a', 'make a',
-    'post about', 'post for', 'post on',
-    'content for', 'caption for', 'hashtags for',
+    // Action words
+    'generate', 'create', 'make', 'design', 'build', 'produce', 'write', 'draft',
+    // Post/content types
+    'social media post', 'instagram post', 'facebook post', 'twitter post',
+    'linkedin post', 'x post', 'reel', 'story', 'carousel', 'ad ', 'advertisement',
+    // Campaign / content terms
+    'campaign', 'social media campaign', 'marketing campaign', 'content',
+    'caption', 'hashtags', 'post', 'banner',
+    // Image requests
+    'image', 'images', 'photo', 'visual', 'graphic', 'thumbnail',
+    // Action phrases
+    'post about', 'post for', 'post on', 'content for', 'caption for', 'hashtags for',
   ];
   return generateKeywords.some(kw => lower.includes(kw));
 };

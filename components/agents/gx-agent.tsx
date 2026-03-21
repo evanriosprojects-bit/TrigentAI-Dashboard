@@ -5,6 +5,7 @@ import { Button, ScrollShadow } from '@heroui/react';
 import {
   Send, Plus, Trash2, PanelLeftClose, PanelLeft, Bot, Sparkles,
   ChevronDown, ChevronRight, TrendingUp, Target, Globe, BarChart2, Zap,
+  Edit2, Check,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -159,6 +160,8 @@ export function GXAgent() {
   );
   const [activeMode, setActiveMode] = useState<'research' | 'strategy' | 'acquisition'>('research');
   const [deleteConfirmSessionId, setDeleteConfirmSessionId] = useState<string | null>(null);
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
   const [expandedGroups, setExpandedGroups] = useState({
     research: true,
     strategy: true,
@@ -174,9 +177,12 @@ export function GXAgent() {
     setSessions(loaded);
   }, []);
 
-  // Auto-scroll
+  // Auto-scroll — instant when loading history, smooth for new messages
+  const prevMessagesLengthRef = useRef(0);
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const behavior = messages.length > prevMessagesLengthRef.current + 1 ? 'instant' : 'smooth';
+    prevMessagesLengthRef.current = messages.length;
+    messagesEndRef.current?.scrollIntoView({ behavior: behavior as ScrollBehavior });
   }, [messages, isProcessing]);
 
   // Auto-resize textarea
@@ -255,6 +261,23 @@ export function GXAgent() {
     },
     [sessions, activeSession],
   );
+
+  const saveSessionTitle = useCallback(() => {
+    if (!editingSessionId || !editingTitle.trim()) {
+      setEditingSessionId(null);
+      return;
+    }
+    const updated = sessions.map(s =>
+      s.id === editingSessionId ? { ...s, title: editingTitle.trim() } : s
+    );
+    setSessions(updated);
+    saveSessions(updated);
+    if (activeSession?.id === editingSessionId) {
+      setActiveSession(prev => prev ? { ...prev, title: editingTitle.trim() } : null);
+    }
+    setEditingSessionId(null);
+    setEditingTitle('');
+  }, [editingSessionId, editingTitle, sessions, activeSession]);
 
   const sendMessage = useCallback(async () => {
     const content = inputValue.trim();
@@ -441,7 +464,8 @@ export function GXAgent() {
 
   // ---- Render messages ----
   const renderMessages = () => (
-    <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-5 max-w-4xl mx-auto w-full">
+    <div className="flex-1 overflow-y-auto">
+    <div className="p-3 sm:p-6 space-y-4 sm:space-y-5 max-w-4xl mx-auto w-full">
       {messages.map((message, index) => (
         <motion.div
           key={message.id}
@@ -473,7 +497,7 @@ export function GXAgent() {
 
             <div className={`rounded-2xl ${
               message.role === 'user'
-                ? 'bg-black/[0.08] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.06] text-gray-900 dark:text-white px-4 py-3'
+                ? 'bg-[#22C55E]/10 border border-[#22C55E]/20 text-gray-900 dark:text-white px-4 py-3'
                 : ''
             }`}>
               {message.role === 'assistant' ? (
@@ -512,6 +536,7 @@ export function GXAgent() {
       )}
 
       <div ref={messagesEndRef} />
+    </div>
     </div>
   );
 
@@ -566,48 +591,49 @@ export function GXAgent() {
                           : 'hover:bg-black/[0.03] dark:bg-white/[0.03] border border-transparent'
                       }`}
                     >
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium text-gray-900 dark:text-white truncate">{session.title}</p>
-                          <p className="text-[10px] text-neutral-400 dark:text-neutral-500">
-                            {session.messages?.length || 0} msgs
-                          </p>
-                        </div>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteConfirmSessionId(session.id);
-                          }}
-                          className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-500/20 rounded transition-all"
-                        >
-                          <Trash2 className="w-3 h-3 text-red-400" />
-                        </button>
-                      </div>
-                      {deleteConfirmSessionId === session.id && (
-                        <div
-                          className="mt-1.5 flex items-center gap-1.5"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <span className="text-[10px] text-neutral-400 dark:text-neutral-400 flex-1">Delete this chat?</span>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              deleteSession(session.id);
-                            }}
-                            className="text-[10px] px-2 py-0.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded transition-colors"
-                          >
-                            Yes
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteConfirmSessionId(null);
-                            }}
-                            className="text-[10px] px-2 py-0.5 bg-black/[0.06] dark:bg-white/[0.06] hover:bg-white/[0.1] text-neutral-400 dark:text-neutral-400 rounded transition-colors"
-                          >
-                            No
+                      {editingSessionId === session.id ? (
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="text"
+                            value={editingTitle}
+                            onChange={(e) => setEditingTitle(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && saveSessionTitle()}
+                            className="flex-1 bg-black/[0.06] dark:bg-white/[0.06] rounded px-2 py-1 text-xs text-gray-900 dark:text-white focus:outline-none"
+                            autoFocus
+                          />
+                          <button onClick={(e) => { e.stopPropagation(); saveSessionTitle(); }} className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.06] rounded">
+                            <Check className="w-3 h-3 text-green-400" />
                           </button>
                         </div>
+                      ) : deleteConfirmSessionId === session.id ? (
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <span className="text-[10px] text-neutral-400 flex-1">Delete this chat?</span>
+                          <button onClick={(e) => { e.stopPropagation(); deleteSession(session.id); }} className="text-[10px] px-2 py-0.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded">Yes</button>
+                          <button onClick={(e) => { e.stopPropagation(); setDeleteConfirmSessionId(null); }} className="text-[10px] px-2 py-0.5 bg-black/[0.06] dark:bg-white/[0.06] text-neutral-400 rounded">No</button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-medium text-gray-900 dark:text-white truncate">{session.title}</p>
+                              <p className="text-[10px] text-neutral-400 dark:text-neutral-500">{session.messages?.length || 0} msgs</p>
+                            </div>
+                            <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-opacity">
+                              <button
+                                onClick={(e) => { e.stopPropagation(); setEditingSessionId(session.id); setEditingTitle(session.title); }}
+                                className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.06] rounded"
+                              >
+                                <Edit2 className="w-3 h-3 text-neutral-400" />
+                              </button>
+                              <button
+                                onClick={(e) => { e.stopPropagation(); setDeleteConfirmSessionId(session.id); }}
+                                className="p-1 hover:bg-red-500/20 rounded"
+                              >
+                                <Trash2 className="w-3 h-3 text-red-400" />
+                              </button>
+                            </div>
+                          </div>
+                        </>
                       )}
                     </div>
                   ))
