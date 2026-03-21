@@ -498,22 +498,21 @@ export function AIAgent() {
       
       const fileName = `${sessionId}/${Date.now()}_${index}.${ext}`;
       
-      // Upload via our API or directly to Supabase
+      // Upload to dedicated images endpoint → generated-images bucket
       const formData = new FormData();
       formData.append('file', blob, fileName);
-      formData.append('bucket', 'generated-images');
       formData.append('path', fileName);
-      
-      const response = await fetch('/api/files', {
+
+      const response = await fetch('/api/images', {
         method: 'POST',
         body: formData,
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         return {
           storagePath: data.path || fileName,
-          publicUrl: data.publicUrl || data.url || '',
+          publicUrl: data.publicUrl || '',
         };
       }
       

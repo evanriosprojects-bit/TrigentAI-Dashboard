@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
 import AILoadingState from '@/components/ui/ai-loading-state';
+import { ConnectorDropdown } from '@/components/ui/connector-dropdown';
 
 // ---- Markdown renderer ----
 const MarkdownMessage = ({ content }: { content: string }) => (
@@ -691,7 +692,7 @@ export function GXAgent() {
           ) : (
             <div className="flex items-center gap-2 flex-1">
               <BarChart2 className="w-4 h-4 text-[#22C55E]" />
-              <span className="text-sm font-medium text-white">Growth Experience Agent</span>
+              <span className="text-sm font-medium text-gray-900 dark:text-white">Growth Experience Agent</span>
             </div>
           )}
 
@@ -717,6 +718,8 @@ export function GXAgent() {
               })}
             </div>
           )}
+
+          <ConnectorDropdown />
         </div>
 
         {/* Messages or welcome */}
