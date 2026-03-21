@@ -29,11 +29,23 @@
   * {
     @apply border-gray-200 dark:border-gray-700;
   }
+  
+  /* Force Geist font globally — override HeroUI defaults */
+  html, body, *, *::before, *::after {
+    font-family: var(--font-geist-sans), 'Geist', system-ui, -apple-system, sans-serif !important;
+  }
+  
+  code, pre, .font-mono, kbd, samp {
+    font-family: var(--font-geist-mono), 'Geist Mono', 'SFMono-Regular', monospace !important;
+  }
+  
   body {
     @apply text-gray-100;
     background-color: #060703;
     font-feature-settings: "rlig" 1, "calt" 1;
-    font-family: var(--font-geist-sans), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
   
   /* Clean Input Styles - No inner borders */

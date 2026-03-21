@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { Button, ScrollShadow } from '@heroui/react';
-import { Send, Plus, MessageSquare, Sparkles, X, Trash2, PanelLeftClose, PanelLeft, AlertCircle, Wand2, Share2, Workflow, Bot, Zap, ChevronDown, ChevronRight, Palette, PenTool, Save, Type } from 'lucide-react';
+import { Send, Plus, MessageSquare, Sparkles, X, Trash2, PanelLeftClose, PanelLeft, AlertCircle, Wand2, Share2, Workflow, Bot, Zap, ChevronDown, ChevronRight, Palette, PenTool, Save, Type, ImageIcon, ExternalLink, FolderOpen } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
@@ -125,6 +125,62 @@ const QUICK_ACTIONS = {
   ],
 };
 
+// Detect if user wants to GENERATE posts vs just chatting
+const isGenerationIntent = (message: string): boolean => {
+  const lower = message.toLowerCase();
+  const generateKeywords = [
+    'generate', 'create', 'make', 'design', 'build', 'produce',
+    'write a post', 'draft a post', 'social media post', 'instagram post',
+    'facebook post', 'twitter post', 'linkedin post', 'x post',
+    'create content', 'generate content', 'make content',
+    'create image', 'generate image', 'make image',
+    'create a', 'generate a', 'make a',
+    'post about', 'post for', 'post on',
+    'content for', 'caption for', 'hashtags for',
+  ];
+  return generateKeywords.some(kw => lower.includes(kw));
+};
+
+// Social platform configs for sharing
+const SOCIAL_PLATFORMS = [
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    color: '#E1306C',
+    icon: '📸',
+    getDraftUrl: (caption: string, hashtags: string) =>
+      `https://www.instagram.com/`, // Instagram doesn't support draft URLs, open app
+    label: 'Post to Instagram',
+  },
+  {
+    id: 'facebook',
+    name: 'Facebook',
+    color: '#1877F2',
+    icon: '📘',
+    getDraftUrl: (caption: string, hashtags: string) =>
+      `https://www.facebook.com/sharer/sharer.php?quote=${encodeURIComponent(caption + '\n' + hashtags)}`,
+    label: 'Post to Facebook',
+  },
+  {
+    id: 'x',
+    name: 'X',
+    color: '#000000',
+    icon: '𝕏',
+    getDraftUrl: (caption: string, hashtags: string) =>
+      `https://twitter.com/intent/tweet?text=${encodeURIComponent(caption + '\n' + hashtags)}`,
+    label: 'Post to X',
+  },
+  {
+    id: 'linkedin',
+    name: 'LinkedIn',
+    color: '#0A66C2',
+    icon: '💼',
+    getDraftUrl: (caption: string, hashtags: string) =>
+      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent('https://trigentai.com')}&summary=${encodeURIComponent(caption)}`,
+    label: 'Post to LinkedIn',
+  },
+];
+
 export function AIAgent() {
   const { user, currentWorkspace } = useAuthStore();
   const theme = agentThemes.ai;
@@ -140,6 +196,8 @@ export function AIAgent() {
   // UI state
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [inputValue, setInputValue] = useState('');
+  const [showMediaPanel, setShowMediaPanel] = useState(false);
+  const [expandedCardPlatforms, setExpandedCardPlatforms] = useState<Record<string, boolean>>({});
   const [autoEnhancePrompt, setAutoEnhancePrompt] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
@@ -448,9 +506,11 @@ export function AIAgent() {
         }
       }
       
-      // Step 2: Generate response
-      if (activeMode === 'social') {
-        // Generate images for social media posts
+      // Step 2: Determine if we should generate posts or just chat
+      const shouldGeneratePosts = activeMode === 'social' && isGenerationIntent(content);
+      
+      if (shouldGeneratePosts) {
+        // === GENERATION MODE: user explicitly asked to create posts ===
         const imageResponse = await fetch('/api/agent/ai', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -463,7 +523,6 @@ export function AIAgent() {
         
         const imageData = await imageResponse.json();
         
-        // Generate captions with tone
         const captionPrompt = `Based on this request: "${finalPrompt}", generate 3 unique and engaging social media captions with hashtags. ${captionToneInstruction || toneInstruction} Format as JSON array: [{"caption": "...", "hashtags": "#tag1 #tag2 ..."}]`;
         
         const captionResponse = await fetch('/api/agent/ai', {
@@ -495,13 +554,11 @@ export function AIAgent() {
           ];
         }
         
-        // Create social cards and try uploading images to Supabase
         const socialCards = await Promise.all(
           (imageData.images || []).map(async (img: any, index: number) => {
             let storagePath: string | undefined;
             let publicUrl: string | undefined;
             
-            // Try to upload to Supabase storage
             if (img.data && img.mimeType !== 'image/svg+xml') {
               const uploadResult = await uploadImageToSupabase(
                 img.data, img.mimeType || 'image/png', session!.id, index
@@ -548,7 +605,7 @@ export function AIAgent() {
         setActiveSession(updatedSession);
         
       } else {
-        // Workflow mode
+        // === NATURAL CHAT MODE: works for both workflow AND social ===
         const response = await fetch('/api/agent/ai', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -876,10 +933,66 @@ export function AIAgent() {
                                 {card.caption}
                               </p>
                               {card.hashtags && (
-                                <p className="text-xs text-[#9CF35B]">
+                                <p className="text-xs text-[#9CF35B] mb-3">
                                   {card.hashtags}
                                 </p>
                               )}
+                              
+                              {/* Platform sharing buttons */}
+                              <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+                                {SOCIAL_PLATFORMS.map((platform) => {
+                                  const cardKey = `${card.id}-${platform.id}`;
+                                  const isExpanded = expandedCardPlatforms[cardKey];
+                                  return (
+                                    <motion.button
+                                      key={platform.id}
+                                      onClick={() => {
+                                        if (isExpanded) {
+                                          // Open draft URL
+                                          window.open(
+                                            platform.getDraftUrl(card.caption, card.hashtags || ''),
+                                            '_blank'
+                                          );
+                                        } else {
+                                          setExpandedCardPlatforms(prev => ({
+                                            ...prev,
+                                            [cardKey]: true,
+                                          }));
+                                          // Auto-collapse after 3s
+                                          setTimeout(() => {
+                                            setExpandedCardPlatforms(prev => ({
+                                              ...prev,
+                                              [cardKey]: false,
+                                            }));
+                                          }, 3000);
+                                        }
+                                      }}
+                                      animate={{ width: isExpanded ? 'auto' : 28 }}
+                                      className="h-7 rounded-md flex items-center gap-1.5 text-[10px] font-medium transition-colors overflow-hidden flex-shrink-0"
+                                      style={{
+                                        backgroundColor: isExpanded ? `${platform.color}20` : 'rgba(255,255,255,0.04)',
+                                        color: isExpanded ? platform.color : '#9ca3af',
+                                        border: isExpanded ? `1px solid ${platform.color}40` : '1px solid transparent',
+                                        paddingLeft: 6,
+                                        paddingRight: isExpanded ? 8 : 6,
+                                      }}
+                                      title={platform.label}
+                                    >
+                                      <span className="text-xs flex-shrink-0">{platform.icon}</span>
+                                      {isExpanded && (
+                                        <motion.span
+                                          initial={{ opacity: 0, width: 0 }}
+                                          animate={{ opacity: 1, width: 'auto' }}
+                                          className="whitespace-nowrap flex items-center gap-1"
+                                        >
+                                          Post to {platform.name}
+                                          <ExternalLink className="w-2.5 h-2.5" />
+                                        </motion.span>
+                                      )}
+                                    </motion.button>
+                                  );
+                                })}
+                              </div>
                             </div>
                           </motion.div>
                         ))}
@@ -1085,16 +1198,85 @@ export function AIAgent() {
             )}
           </div>
           
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 text-sm text-neutral-400">
               <span>Mode:</span>
               <span className="font-medium" style={{ color: MODES[activeMode].color }}>
                 {MODES[activeMode].name}
               </span>
             </div>
+            
+            {/* Media Gallery Button (Social Media mode only) */}
+            {activeMode === 'social' && (
+              <Button
+                size="sm"
+                variant="light"
+                className="text-neutral-400 hover:text-white"
+                startContent={<FolderOpen className="w-4 h-4" />}
+                onPress={() => setShowMediaPanel(!showMediaPanel)}
+              >
+                <span className="text-xs">Media</span>
+                {(() => {
+                  const mediaCount = messages.reduce((count, msg) => 
+                    count + (msg.metadata?.socialCards?.length || 0), 0
+                  );
+                  return mediaCount > 0 ? (
+                    <span className="ml-1 text-[10px] bg-[#9CF35B]/20 text-[#9CF35B] px-1.5 py-0.5 rounded-full">
+                      {mediaCount}
+                    </span>
+                  ) : null;
+                })()}
+              </Button>
+            )}
+            
             <ConnectorDropdown agentType="ai" />
           </div>
         </div>
+        
+        {/* Media Panel (slide-out) */}
+        <AnimatePresence>
+          {showMediaPanel && activeMode === 'social' && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="border-b border-white/[0.06] bg-white/[0.02] overflow-hidden"
+            >
+              <div className="p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4 text-[#9CF35B]" />
+                    <span className="text-sm font-medium text-white">Generated Media</span>
+                  </div>
+                  <button onClick={() => setShowMediaPanel(false)} className="text-neutral-400 hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex gap-3 overflow-x-auto pb-2">
+                  {messages
+                    .flatMap(msg => msg.metadata?.socialCards || [])
+                    .map((card, i) => (
+                      <div key={i} className="flex-shrink-0 w-24 h-24 rounded-lg overflow-hidden border border-white/[0.06] bg-white/[0.03]">
+                        {(card.image || card.publicUrl) && (
+                          <img 
+                            src={card.publicUrl || (card.mimeType?.includes('svg') 
+                              ? `data:image/svg+xml;base64,${card.image}` 
+                              : `data:${card.mimeType || 'image/png'};base64,${card.image}`)}
+                            alt={card.description || 'Generated'}
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                      </div>
+                    ))
+                  }
+                  {messages.flatMap(msg => msg.metadata?.socialCards || []).length === 0 && (
+                    <p className="text-xs text-neutral-500 py-4">No media generated yet. Ask me to create social media posts!</p>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         
         {/* Chat Area */}
         {messages.length === 0 && !isProcessing ? renderEmptyState() : renderMessages()}
