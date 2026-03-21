@@ -494,10 +494,10 @@ export function LocationStep() {
         onClick={nextStep}
         isDisabled={!canProceed()}
         endContent={<ArrowRight className="w-4 h-4" />}
-        className={`font-semibold px-8 ${
+        className={`font-medium px-8 ${
           canProceed()
-            ? 'bg-gradient-to-r from-[#E93841] to-[#d42834] text-white'
-            : 'bg-gray-800 text-neutral-500'
+            ? 'bg-white text-black hover:bg-neutral-200'
+            : 'bg-white/[0.06] text-neutral-500'
         }`}
       >
         Continue

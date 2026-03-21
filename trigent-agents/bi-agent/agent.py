@@ -451,7 +451,9 @@ class BIAgent:
 
         function_calls_made: List[types.Part] = []
 
-        for candidate in response.candidates:
+        for candidate in (response.candidates or []):
+            if not candidate.content or not candidate.content.parts:
+                continue
             for part in candidate.content.parts:
                 # Handle text response
                 if part.text:
@@ -514,7 +516,9 @@ class BIAgent:
                 ),
             )
 
-            for final_candidate in final_response.candidates:
+            for final_candidate in (final_response.candidates or []):
+                if not final_candidate.content or not final_candidate.content.parts:
+                    continue
                 for final_part in final_candidate.content.parts:
                     if final_part.text:
                         result["text"] += final_part.text
@@ -572,7 +576,9 @@ class BIAgent:
                 retry_function_calls: List[types.Part] = []
                 retry_text = ""
 
-                for candidate in retry_response.candidates:
+                for candidate in (retry_response.candidates or []):
+                    if not candidate.content or not candidate.content.parts:
+                        continue
                     for part in candidate.content.parts:
                         if part.text:
                             retry_text += part.text

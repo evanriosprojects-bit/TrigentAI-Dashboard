@@ -664,20 +664,20 @@ export function BIAgent() {
 
       {isProcessing && (
         <div className="flex justify-start">
-          <div className="bg-gray-800/80 rounded-2xl p-4 min-w-[320px]">
+          <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-4 min-w-[320px] backdrop-blur-sm">
             <AILoadingState customSequences={[
               {
-                status: 'Analyzing your documents',
+                status: 'Searching & analyzing data',
                 lines: [
-                  'Reading document contents...',
+                  'Searching the web for real-time data...',
                   'Extracting key data points...',
-                  'Parsing tables and figures...',
-                  'Identifying business metrics...',
+                  'Parsing financial metrics...',
+                  'Identifying business trends...',
                   'Processing numerical data...',
                 ],
               },
               {
-                status: 'Generating business insights',
+                status: 'Generating insights',
                 lines: [
                   'Analyzing trends and patterns...',
                   'Calculating KPI metrics...',
@@ -687,13 +687,13 @@ export function BIAgent() {
                 ],
               },
               {
-                status: 'Preparing your report',
+                status: 'Preparing visualizations',
                 lines: [
-                  'Structuring key findings...',
-                  'Creating data visualizations...',
-                  'Summarizing action items...',
+                  'Creating interactive charts...',
+                  'Building data visualizations...',
                   'Formatting final report...',
-                  'Finalizing insights...',
+                  'Adding interactive elements...',
+                  'Finalizing dashboard...',
                 ],
               },
             ]} />
