@@ -229,11 +229,16 @@ export function SignInForm() {
 
   return (
     <div className="min-h-screen bg-[#060703] flex items-center justify-center p-4">
+      {/* Subtle ambient background glow */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-[#E93841]/[0.04] rounded-full blur-[120px]" />
+      </div>
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="w-full max-w-md"
+        className="w-full max-w-[420px] relative z-10"
       >
         {/* Logo */}
         <motion.div 
@@ -252,17 +257,17 @@ export function SignInForm() {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          <h1 className="text-3xl font-bold text-white mb-2">
-            Welcome to <span className="text-[#9CF35B]">TrigentAI</span>
+          <h1 className="text-2xl font-semibold text-white mb-2 tracking-tight">
+            {mode === 'signup' ? 'Create your account' : mode === 'forgot-password' ? 'Reset password' : 'Welcome back'}
           </h1>
-          <p className="text-gray-400">
+          <p className="text-sm text-neutral-500">
             {mode === 'signup' 
-              ? 'Create your account to get started.' 
+              ? 'Get started with your AI-powered workspace.' 
               : mode === 'forgot-password'
-              ? 'Enter your email to reset password.'
+              ? "We'll send you a link to reset your password."
               : mode === 'check-email'
               ? 'Check your inbox for the confirmation link.'
-              : 'Sign in to access your AI-powered dashboard.'}
+              : 'Sign in to your TrigentAI dashboard.'}
           </p>
         </motion.div>
 
@@ -275,22 +280,184 @@ export function SignInForm() {
               exit={{ opacity: 0, y: -10 }}
               className="space-y-6"
             >
-              <div className="bg-[#0d0e0a] border border-gray-800 rounded-2xl p-8 text-center">
-                <div className="w-16 h-16 mx-auto mb-4 bg-[#9CF35B]/20 rounded-full flex items-center justify-center">
-                  <Mail className="w-8 h-8 text-[#9CF35B]" />
+              <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-8 text-center backdrop-blur-sm">
+                <div className="w-14 h-14 mx-auto mb-4 bg-[#E93841]/10 rounded-full flex items-center justify-center">
+                  <Mail className="w-7 h-7 text-[#E93841]" />
                 </div>
-                <h2 className="text-xl font-semibold text-white mb-2">Check your email</h2>
-                <p className="text-gray-400 mb-4">
-                  We've sent a confirmation link to<br />
+                <h2 className="text-lg font-medium text-white mb-2">Check your email</h2>
+                <p className="text-sm text-neutral-400 mb-4">
+                  {"We've sent a confirmation link to"}<br />
                   <span className="text-white font-medium">{sentEmail}</span>
                 </p>
                 <Button
                   variant="light"
-                  className="text-[#9CF35B]"
+                  className="text-neutral-400 hover:text-white text-sm"
                   onPress={() => setMode('signin')}
                 >
-                  Back to sign in
+                  ← Back to sign in
                 </Button>
+              </div>
+            </motion.div>
+          ) : mode === 'phone' ? (
+            <motion.div
+              key="phone-form"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="space-y-5"
+            >
+              <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-6 backdrop-blur-sm">
+                <p className="text-sm text-neutral-400 text-center mb-5">
+                  Enter your phone number to receive a verification code
+                </p>
+                
+                <form onSubmit={handlePhoneSignIn} className="space-y-3">
+                  <div className="flex gap-2">
+                    <Dropdown>
+                      <DropdownTrigger>
+                        <Button
+                          variant="bordered"
+                          className="h-11 min-w-[100px] border-white/[0.08] hover:border-white/[0.15] bg-white/[0.03] text-white px-3 text-sm"
+                        >
+                          <span className="text-base mr-1">{selectedCountryCode.flag}</span>
+                          <span className="text-xs text-neutral-400">{selectedCountryCode.code}</span>
+                          <ChevronDown className="w-3 h-3 ml-1 text-neutral-600" />
+                        </Button>
+                      </DropdownTrigger>
+                      <DropdownMenu
+                        aria-label="Select country code"
+                        className="max-h-[300px] overflow-y-auto bg-[#111214] border border-white/[0.08]"
+                        onAction={(key) => {
+                          const country = COUNTRY_CODES.find(c => c.country === key);
+                          if (country) setSelectedCountryCode(country);
+                        }}
+                      >
+                        {COUNTRY_CODES.map((country) => (
+                          <DropdownItem
+                            key={country.country}
+                            className="text-white hover:bg-white/[0.05]"
+                            startContent={<span className="text-base">{country.flag}</span>}
+                            description={country.name}
+                          >
+                            {country.code}
+                          </DropdownItem>
+                        ))}
+                      </DropdownMenu>
+                    </Dropdown>
+                    
+                    <Input
+                      type="tel"
+                      placeholder="Phone number"
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
+                      variant="bordered"
+                      size="lg"
+                      classNames={{
+                        base: 'flex-1',
+                        input: 'bg-transparent text-white placeholder:text-neutral-600 text-sm',
+                        innerWrapper: 'bg-transparent',
+                        inputWrapper: 'bg-white/[0.03] border-white/[0.08] hover:border-white/[0.15] data-[focus=true]:border-[#E93841]/40 h-11',
+                      }}
+                      required
+                    />
+                  </div>
+                  
+                  {phoneNumber && (
+                    <p className="text-xs text-neutral-600 text-center">
+                      Code will be sent to <span className="text-neutral-400">{fullPhoneNumber}</span>
+                    </p>
+                  )}
+                  
+                  {error && (
+                    <div className="p-3 bg-red-500/[0.08] border border-red-500/20 rounded-xl flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
+                      <p className="text-red-400 text-sm">{error}</p>
+                    </div>
+                  )}
+                  
+                  <Button
+                    type="submit"
+                    fullWidth
+                    size="lg"
+                    className="h-11 bg-white text-black font-medium text-sm hover:bg-neutral-200 transition-colors"
+                    isDisabled={isLoading || !phoneNumber || phoneNumber.length < 6}
+                    endContent={isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
+                  >
+                    Send verification code
+                  </Button>
+                </form>
+              </div>
+              
+              <button
+                type="button"
+                onClick={() => { setMode('signin'); setPhoneNumber(''); setError(null); }}
+                className="w-full text-center text-neutral-500 hover:text-neutral-300 transition-colors text-sm"
+              >
+                ← Back to sign in
+              </button>
+            </motion.div>
+          ) : mode === 'phone-verify' ? (
+            <motion.div
+              key="verify-form"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="space-y-5"
+            >
+              <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-6 backdrop-blur-sm">
+                <div className="text-center mb-5">
+                  <p className="text-sm text-neutral-400">Enter the 6-digit code sent to</p>
+                  <p className="text-white font-medium text-sm mt-1">{fullPhoneNumber}</p>
+                </div>
+                
+                <form onSubmit={handleVerifyOtp} className="space-y-3">
+                  <Input
+                    type="text"
+                    placeholder="000000"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    variant="bordered"
+                    size="lg"
+                    classNames={{
+                      input: 'bg-transparent text-white text-center text-2xl tracking-[0.3em] placeholder:text-neutral-700 placeholder:text-2xl placeholder:tracking-[0.3em]',
+                      innerWrapper: 'bg-transparent',
+                      inputWrapper: 'bg-white/[0.03] border-white/[0.08] hover:border-white/[0.15] data-[focus=true]:border-[#E93841]/40 h-14',
+                    }}
+                    required
+                  />
+                  
+                  {error && (
+                    <div className="p-3 bg-red-500/[0.08] border border-red-500/20 rounded-xl flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
+                      <p className="text-red-400 text-sm">{error}</p>
+                    </div>
+                  )}
+                  
+                  <Button
+                    type="submit"
+                    fullWidth
+                    size="lg"
+                    className="h-11 bg-white text-black font-medium text-sm hover:bg-neutral-200 transition-colors"
+                    isDisabled={isLoading || otp.length !== 6}
+                    endContent={isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
+                  >
+                    Verify
+                  </Button>
+                </form>
+              </div>
+              
+              <div className="flex flex-col items-center gap-2">
+                <button type="button" onClick={() => { setMode('phone'); setOtp(''); setError(null); }} className="text-neutral-500 hover:text-neutral-300 transition-colors text-sm">
+                  ← Change phone number
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => { setError(null); setIsLoading(true); try { await signInWithPhone(fullPhoneNumber); } catch (err: any) { setError(err.message || 'Failed to resend'); } finally { setIsLoading(false); } }}
+                  className="text-[#E93841] hover:underline transition-colors text-sm"
+                  disabled={isLoading}
+                >
+                  Resend code
+                </button>
               </div>
             </motion.div>
           ) : (
@@ -299,405 +466,81 @@ export function SignInForm() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="space-y-6"
+              className="space-y-5"
             >
-              {/* OAuth Buttons */}
-              {(mode === 'signin' || mode === 'signup') && (
-                <div className="space-y-3">
-                  <Button
-                    fullWidth
-                    size="lg"
-                    variant="bordered"
-                    className="h-12 border-gray-700 hover:border-gray-600 bg-[#0d0e0a] hover:bg-[#151612] text-white"
-                    startContent={<GoogleIcon />}
-                    onPress={handleGoogleSignIn}
-                    isDisabled={isLoading}
-                  >
-                    Continue with Google
-                  </Button>
-                  
-                  <Button
-                    fullWidth
-                    size="lg"
-                    variant="bordered"
-                    className="h-12 border-gray-700 hover:border-gray-600 bg-[#0d0e0a] hover:bg-[#151612] text-white"
-                    startContent={<MicrosoftIcon />}
-                    onPress={handleMicrosoftSignIn}
-                    isDisabled={isLoading}
-                  >
-                    Continue with Microsoft
-                  </Button>
-                  
-                  <Button
-                    fullWidth
-                    size="lg"
-                    variant="bordered"
-                    className="h-12 border-gray-700 hover:border-gray-600 bg-[#0d0e0a] hover:bg-[#151612] text-white"
-                    startContent={<AppleIcon />}
-                    onPress={handleAppleSignIn}
-                    isDisabled={isLoading}
-                  >
-                    Continue with Apple ID
-                  </Button>
-                  
-                  <Button
-                    fullWidth
-                    size="lg"
-                    variant="bordered"
-                    className="h-12 border-gray-700 hover:border-gray-600 bg-[#0d0e0a] hover:bg-[#151612] text-white"
-                    startContent={<Smartphone className="w-5 h-5" />}
-                    onPress={() => setMode('phone')}
-                    isDisabled={isLoading}
-                  >
-                    Continue with Phone
-                  </Button>
-                </div>
-              )}
-
-              {/* Divider */}
-              {(mode === 'signin' || mode === 'signup') && (
-                <div className="relative flex items-center">
-                  <div className="flex-grow border-t border-gray-800"></div>
-                  <span className="px-4 text-sm text-gray-500">or</span>
-                  <div className="flex-grow border-t border-gray-800"></div>
-                </div>
-              )}
-
-              {/* Error Message */}
-              {error && (
-                <motion.div
-                  initial={{ opacity: 0, y: -5 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-2"
-                >
-                  <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
-                  <p className="text-red-400 text-sm">{error}</p>
-                </motion.div>
-              )}
-
-              {/* Email/Password Form */}
-              <form onSubmit={handleEmailAuth} className="space-y-4">
-                <Input
-                  type="email"
-                  placeholder="Enter email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  variant="bordered"
-                  size="lg"
-                  classNames={{
-                    input: 'bg-transparent text-white placeholder:text-gray-500',
-                    innerWrapper: 'bg-transparent',
-                    inputWrapper: 'bg-[#0d0e0a] border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B] h-12',
-                  }}
-                  required
-                />
-
-                {mode !== 'forgot-password' && (
-                  <Input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Enter password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    variant="bordered"
-                    size="lg"
-                    endContent={
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="text-gray-400 hover:text-white transition-colors"
-                      >
-                        {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                      </button>
-                    }
-                    classNames={{
-                      input: 'bg-transparent text-white placeholder:text-gray-500',
-                      innerWrapper: 'bg-transparent',
-                      inputWrapper: 'bg-[#0d0e0a] border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B] h-12',
-                    }}
-                    required
-                  />
+              {/* Card container */}
+              <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-6 backdrop-blur-sm">
+                {/* OAuth Buttons */}
+                {(mode === 'signin' || mode === 'signup') && (
+                  <div className="space-y-2.5 mb-5">
+                    <Button fullWidth size="lg" variant="bordered" className="h-11 border-white/[0.08] hover:border-white/[0.15] bg-white/[0.03] hover:bg-white/[0.05] text-white text-sm font-normal transition-all" startContent={<GoogleIcon />} onPress={handleGoogleSignIn} isDisabled={isLoading}>
+                      Continue with Google
+                    </Button>
+                    <Button fullWidth size="lg" variant="bordered" className="h-11 border-white/[0.08] hover:border-white/[0.15] bg-white/[0.03] hover:bg-white/[0.05] text-white text-sm font-normal transition-all" startContent={<MicrosoftIcon />} onPress={handleMicrosoftSignIn} isDisabled={isLoading}>
+                      Continue with Microsoft
+                    </Button>
+                    <Button fullWidth size="lg" variant="bordered" className="h-11 border-white/[0.08] hover:border-white/[0.15] bg-white/[0.03] hover:bg-white/[0.05] text-white text-sm font-normal transition-all" startContent={<AppleIcon />} onPress={handleAppleSignIn} isDisabled={isLoading}>
+                      Continue with Apple
+                    </Button>
+                    <Button fullWidth size="lg" variant="bordered" className="h-11 border-white/[0.08] hover:border-white/[0.15] bg-white/[0.03] hover:bg-white/[0.05] text-white text-sm font-normal transition-all" startContent={<Smartphone className="w-4 h-4" />} onPress={() => setMode('phone')} isDisabled={isLoading}>
+                      Continue with Phone
+                    </Button>
+                  </div>
                 )}
 
-                <Button
-                  type="submit"
-                  fullWidth
-                  size="lg"
-                  className="h-12 bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-black font-semibold hover:opacity-90 transition-opacity"
-                  isDisabled={isLoading}
-                  endContent={isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowRight className="w-5 h-5" />}
-                >
-                  {mode === 'signin' 
-                    ? 'Continue with Email' 
-                    : mode === 'signup' 
-                    ? 'Create Account'
-                    : 'Send Reset Link'}
-                </Button>
-              </form>
+                {/* Divider */}
+                {(mode === 'signin' || mode === 'signup') && (
+                  <div className="relative flex items-center mb-5">
+                    <div className="flex-grow border-t border-white/[0.06]"></div>
+                    <span className="px-4 text-xs text-neutral-600 uppercase tracking-wider">or</span>
+                    <div className="flex-grow border-t border-white/[0.06]"></div>
+                  </div>
+                )}
+
+                {/* Error Message */}
+                {error && (
+                  <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="p-3 mb-4 bg-red-500/[0.08] border border-red-500/20 rounded-xl flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
+                    <p className="text-red-400 text-sm">{error}</p>
+                  </motion.div>
+                )}
+
+                {/* Email/Password Form */}
+                <form onSubmit={handleEmailAuth} className="space-y-3">
+                  <Input type="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} variant="bordered" size="lg" classNames={{ input: 'bg-transparent text-white placeholder:text-neutral-600 text-sm', innerWrapper: 'bg-transparent', inputWrapper: 'bg-white/[0.03] border-white/[0.08] hover:border-white/[0.15] data-[focus=true]:border-[#E93841]/40 h-11' }} required />
+
+                  {mode !== 'forgot-password' && (
+                    <Input type={showPassword ? 'text' : 'password'} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} variant="bordered" size="lg" endContent={<button type="button" onClick={() => setShowPassword(!showPassword)} className="text-neutral-600 hover:text-neutral-400 transition-colors">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>} classNames={{ input: 'bg-transparent text-white placeholder:text-neutral-600 text-sm', innerWrapper: 'bg-transparent', inputWrapper: 'bg-white/[0.03] border-white/[0.08] hover:border-white/[0.15] data-[focus=true]:border-[#E93841]/40 h-11' }} required />
+                  )}
+
+                  <Button type="submit" fullWidth size="lg" className="h-11 bg-white text-black font-medium text-sm hover:bg-neutral-200 transition-colors" isDisabled={isLoading} endContent={isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}>
+                    {mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Send reset link'}
+                  </Button>
+                </form>
+              </div>
 
               {/* Footer Links */}
-              <div className="space-y-4 text-center">
+              <div className="space-y-3 text-center">
                 {mode === 'signin' && (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => setMode('forgot-password')}
-                      className="text-sm text-gray-400 hover:text-[#9CF35B] transition-colors"
-                    >
-                      Forgot your password?
-                    </button>
-                    
-                    <p className="text-gray-500 text-sm">
-                      By continuing, you agree to our{' '}
-                      <a href="/terms" className="text-[#9CF35B] hover:underline">Terms of Service</a>
-                      {' & '}
-                      <a href="/privacy" className="text-[#9CF35B] hover:underline">Privacy Policy</a>
-                    </p>
-                    
-                    <p className="text-gray-400 text-sm">
-                      Don't have an account?{' '}
-                      <button
-                        type="button"
-                        onClick={() => setMode('signup')}
-                        className="text-[#9CF35B] hover:underline font-medium"
-                      >
-                        Sign up now
-                      </button>
-                    </p>
+                    <button type="button" onClick={() => setMode('forgot-password')} className="text-xs text-neutral-500 hover:text-neutral-300 transition-colors">Forgot your password?</button>
+                    <p className="text-neutral-600 text-xs">By continuing, you agree to our <a href="/terms" className="text-neutral-400 hover:text-white transition-colors">Terms</a> &amp; <a href="/privacy" className="text-neutral-400 hover:text-white transition-colors">Privacy Policy</a></p>
+                    <p className="text-neutral-500 text-sm">{"Don't have an account? "}<button type="button" onClick={() => setMode('signup')} className="text-white hover:underline font-medium">Sign up</button></p>
                   </>
                 )}
-
                 {mode === 'signup' && (
                   <>
-                    <p className="text-gray-500 text-sm">
-                      By continuing, you agree to our{' '}
-                      <a href="/terms" className="text-[#9CF35B] hover:underline">Terms of Service</a>
-                      {' & '}
-                      <a href="/privacy" className="text-[#9CF35B] hover:underline">Privacy Policy</a>
-                    </p>
-                    
-                    <p className="text-gray-400 text-sm">
-                      Already have an account?{' '}
-                      <button
-                        type="button"
-                        onClick={() => setMode('signin')}
-                        className="text-[#9CF35B] hover:underline font-medium"
-                      >
-                        Sign in
-                      </button>
-                    </p>
+                    <p className="text-neutral-600 text-xs">By continuing, you agree to our <a href="/terms" className="text-neutral-400 hover:text-white transition-colors">Terms</a> &amp; <a href="/privacy" className="text-neutral-400 hover:text-white transition-colors">Privacy Policy</a></p>
+                    <p className="text-neutral-500 text-sm">Already have an account? <button type="button" onClick={() => setMode('signin')} className="text-white hover:underline font-medium">Sign in</button></p>
                   </>
                 )}
-
                 {mode === 'forgot-password' && (
-                  <button
-                    type="button"
-                    onClick={() => setMode('signin')}
-                    className="text-gray-400 hover:text-white transition-colors text-sm"
-                  >
-                    ← Back to sign in
-                  </button>
+                  <button type="button" onClick={() => setMode('signin')} className="text-neutral-500 hover:text-neutral-300 transition-colors text-sm">← Back to sign in</button>
                 )}
-              </div>
-            </motion.div>
-          )}
-          
-          {/* Phone Login Mode */}
-          {mode === 'phone' && (
-            <motion.div
-              key="phone-form"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="space-y-6"
-            >
-              <div className="text-center mb-4">
-                <p className="text-gray-400">
-                  Enter your phone number to receive an OTP
-                </p>
-              </div>
-              
-              <form onSubmit={handlePhoneSignIn} className="space-y-4">
-                {/* Phone Number Input with Country Code Selector */}
-                <div className="flex gap-2">
-                  {/* Country Code Dropdown */}
-                  <Dropdown>
-                    <DropdownTrigger>
-                      <Button
-                        variant="bordered"
-                        className="h-12 min-w-[110px] border-gray-700 hover:border-gray-600 bg-[#0d0e0a] text-white px-3"
-                      >
-                        <span className="text-lg mr-1">{selectedCountryCode.flag}</span>
-                        <span className="text-sm">{selectedCountryCode.code}</span>
-                        <ChevronDown className="w-4 h-4 ml-1 text-gray-400" />
-                      </Button>
-                    </DropdownTrigger>
-                    <DropdownMenu
-                      aria-label="Select country code"
-                      className="max-h-[300px] overflow-y-auto bg-[#0d0e0a] border border-gray-800"
-                      onAction={(key) => {
-                        const country = COUNTRY_CODES.find(c => c.country === key);
-                        if (country) setSelectedCountryCode(country);
-                      }}
-                    >
-                      {COUNTRY_CODES.map((country) => (
-                        <DropdownItem
-                          key={country.country}
-                          className="text-white hover:bg-gray-800"
-                          startContent={<span className="text-lg">{country.flag}</span>}
-                          description={country.name}
-                        >
-                          {country.code}
-                        </DropdownItem>
-                      ))}
-                    </DropdownMenu>
-                  </Dropdown>
-                  
-                  {/* Phone Number Input */}
-                  <Input
-                    type="tel"
-                    placeholder="Phone number"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
-                    variant="bordered"
-                    size="lg"
-                    startContent={<Smartphone className="w-5 h-5 text-gray-400" />}
-                    classNames={{
-                      base: 'flex-1',
-                      input: 'bg-transparent text-white placeholder:text-gray-500',
-                      innerWrapper: 'bg-transparent',
-                      inputWrapper: 'bg-[#0d0e0a] border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B] h-12',
-                    }}
-                    required
-                  />
-                </div>
-                
-                {/* Display full number preview */}
-                {phoneNumber && (
-                  <p className="text-sm text-gray-500 text-center">
-                    OTP will be sent to: <span className="text-[#9CF35B]">{fullPhoneNumber}</span>
-                  </p>
-                )}
-                
-                {error && (
-                  <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
-                    <p className="text-red-400 text-sm">{error}</p>
-                  </div>
-                )}
-                
-                <Button
-                  type="submit"
-                  fullWidth
-                  size="lg"
-                  className="h-12 bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-black font-semibold"
-                  isDisabled={isLoading || !phoneNumber || phoneNumber.length < 6}
-                  endContent={isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowRight className="w-5 h-5" />}
-                >
-                  Send OTP
-                </Button>
-              </form>
-              
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('signin');
-                  setPhoneNumber('');
-                  setError(null);
-                }}
-                className="w-full text-center text-gray-400 hover:text-white transition-colors text-sm"
-              >
-                ← Back to sign in
-              </button>
-            </motion.div>
-          )}
-          
-          {/* Phone Verify Mode */}
-          {mode === 'phone-verify' && (
-            <motion.div
-              key="verify-form"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="space-y-6"
-            >
-              <div className="text-center mb-4">
-                <p className="text-gray-400">
-                  Enter the 6-digit code sent to
-                </p>
-                <p className="text-white font-medium mt-1">{fullPhoneNumber}</p>
-              </div>
-              
-              <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <Input
-                  type="text"
-                  placeholder="Enter 6-digit OTP"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  variant="bordered"
-                  size="lg"
-                  classNames={{
-                    input: 'bg-transparent text-white text-center text-2xl tracking-widest placeholder:text-gray-500 placeholder:text-base placeholder:tracking-normal',
-                    innerWrapper: 'bg-transparent',
-                    inputWrapper: 'bg-[#0d0e0a] border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B] h-14',
-                  }}
-                  required
-                />
-                
-                {error && (
-                  <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
-                    <p className="text-red-400 text-sm">{error}</p>
-                  </div>
-                )}
-                
-                <Button
-                  type="submit"
-                  fullWidth
-                  size="lg"
-                  className="h-12 bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-black font-semibold"
-                  isDisabled={isLoading || otp.length !== 6}
-                  endContent={isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowRight className="w-5 h-5" />}
-                >
-                  Verify OTP
-                </Button>
-              </form>
-              
-              <div className="flex flex-col items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('phone');
-                    setOtp('');
-                    setError(null);
-                  }}
-                  className="text-gray-400 hover:text-white transition-colors text-sm"
-                >
-                  ← Change phone number
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setError(null);
-                    setIsLoading(true);
-                    try {
-                      await signInWithPhone(fullPhoneNumber);
-                      setError(null);
-                    } catch (err: any) {
-                      setError(err.message || 'Failed to resend OTP');
-                    } finally {
-                      setIsLoading(false);
-                    }
-                  }}
-                  className="text-[#9CF35B] hover:underline transition-colors text-sm"
-                  disabled={isLoading}
-                >
-                  Resend OTP
-                </button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-
 
       </motion.div>
     </div>

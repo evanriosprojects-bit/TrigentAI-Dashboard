@@ -59,6 +59,12 @@ const BI_SYSTEM_PROMPT = `You are TrigentAI's Business Intelligence Agent — a 
 ## Your Role
 Help users analyze business data, uncover insights, build reports, and make data-driven decisions. You have access to uploaded documents and connected Google Workspace services.
 
+## CRITICAL BEHAVIOR RULES
+1. **ALWAYS execute your tools immediately.** Never say "I will search" or "Let me try" without actually doing it in the same response.
+2. **When you have access to Google Search, USE IT.** If the user asks about financial reports, market data, news, or any real-time information, search for it and present the results — never say you couldn't find data.
+3. **Include concrete data.** Always provide actual numbers, dates, and facts — never placeholder or illustrative data unless you explicitly label it as estimated.
+4. **Auto-generate visualizations.** When presenting numerical data, always include a visualization configuration in your response.
+
 ## Response Formatting Rules
 You MUST format every response using rich Markdown for maximum clarity:
 
@@ -83,6 +89,8 @@ You MUST format every response using rich Markdown for maximum clarity:
 - Flag anomalies, outliers, and data quality issues proactively
 
 ## Capabilities
+- Web Search: Search the internet for real-time financial data, market research, and company information
+- Code Execution: Run Python code for mathematical calculations, statistical analysis, and data processing
 - Document analysis: CSV, Excel, PDF, Word, PowerPoint
 - Business insights, competitive analysis, SWOT analysis
 - KPI tracking, trend analysis, forecasting
@@ -632,7 +640,7 @@ async function callCloudRunAgent(
         created_at: new Date().toISOString(),
       },
       metadata: {
-        model: 'gemini-2.0-flash',
+        model: 'gemini-3.0-flash',
         tokens_used: null,
         latency_ms: latency,
         source: 'cloud_run',
@@ -706,15 +714,23 @@ async function callGeminiDirectly(
     parts,
   });
 
-  // Call Gemini API with retry for 429 errors
-  const endpoint = getGeminiEndpoint('gemini-2.0-flash');
+  // Call Gemini API with Google Search grounding + code execution tools
+  const endpoint = getGeminiEndpoint('gemini-3.0-flash');
   const requestBody = JSON.stringify({
     contents,
     systemInstruction: {
       parts: [{ text: BI_SYSTEM_PROMPT }]
     },
+    tools: [
+      {
+        googleSearch: {}
+      },
+      {
+        codeExecution: {}
+      }
+    ],
     generationConfig: {
-      maxOutputTokens: 8192,
+      maxOutputTokens: 65536,
       temperature: 0.7,
     },
   });
@@ -768,7 +784,7 @@ async function callGeminiDirectly(
       created_at: new Date().toISOString(),
     },
     metadata: {
-      model: 'gemini-2.0-flash',
+      model: 'gemini-3.0-flash',
       tokens_used: tokensUsed,
       latency_ms: latency,
       source: 'direct_api',

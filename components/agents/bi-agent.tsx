@@ -600,7 +600,7 @@ export function BIAgent() {
 
   // Render chat messages
   const renderMessages = () => (
-    <div className="flex-1 overflow-y-auto p-6 space-y-6">
+    <div className="flex-1 overflow-y-auto p-6 space-y-5">
       <AnimatePresence>
         {messages.map((message) => (
           <motion.div
@@ -611,23 +611,23 @@ export function BIAgent() {
             transition={{ duration: 0.2 }}
             className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
-            <div className={`max-w-[85%] ${message.role === 'user' ? 'order-2' : 'order-1'}`}>
+            <div className={`${message.role === 'user' ? 'max-w-[70%]' : 'max-w-[85%]'}`}>
               {message.role === 'assistant' && (
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#E93841] to-[#c72d35] flex items-center justify-center">
                     <Bot className="w-3 h-3 text-white" />
                   </div>
-                  <span className="text-xs text-gray-400">BI Agent</span>
+                  <span className="text-xs font-medium text-neutral-400">BI Agent</span>
                   {message.metadata?.connected_services && message.metadata.connected_services.length > 0 && (
-                    <span className="text-xs text-green-400">
-                      ({message.metadata.connected_services.length} service{message.metadata.connected_services.length > 1 ? 's' : ''} used)
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-500/10 text-green-400 border border-green-500/20">
+                      {message.metadata.connected_services.length} service{message.metadata.connected_services.length > 1 ? 's' : ''}
                     </span>
                   )}
                 </div>
               )}
               <div className={`rounded-2xl ${
                 message.role === 'user'
-                  ? 'bg-[#E93841] text-white p-4'
+                  ? 'bg-white/[0.08] border border-white/[0.06] text-white px-4 py-3'
                   : 'text-gray-200'
               }`}>
                 {message.role === 'assistant' ? (
@@ -640,17 +640,17 @@ export function BIAgent() {
                     }}
                   />
                 ) : (
-                  <p className="whitespace-pre-wrap">{message.content}</p>
+                  <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{message.content}</p>
                 )}
               </div>
-              <div className="flex items-center gap-2 mt-1">
-                <span className="text-xs text-gray-500">
-                  {new Date(message.timestamp).toLocaleTimeString()}
+              <div className="flex items-center gap-2 mt-1.5 px-1">
+                <span className="text-[11px] text-neutral-600">
+                  {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
                 {message.failed && (
                   <button
                     onClick={() => retryMessage(message.id)}
-                    className="flex items-center gap-1 text-xs text-red-400 hover:text-red-300 transition-colors"
+                    className="flex items-center gap-1 text-[11px] text-red-400 hover:text-red-300 transition-colors"
                   >
                     <RefreshCw className="w-3 h-3" />
                     <span>Retry</span>
