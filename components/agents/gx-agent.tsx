@@ -435,54 +435,51 @@ export function GXAgent() {
 
   // ---- Render messages ----
   const renderMessages = () => (
-    <div className="flex-1 overflow-y-auto p-6 space-y-6">
+    <div className="flex-1 overflow-y-auto p-6 space-y-5 max-w-4xl mx-auto w-full">
       {messages.map((message, index) => (
         <motion.div
           key={message.id}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: index * 0.03 }}
+          className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
         >
-          <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[80%] ${message.role === 'user' ? 'order-2' : 'order-1'}`}>
-              {message.role === 'assistant' && (
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#22C55E] to-[#16a34a] flex items-center justify-center">
-                    <Bot className="w-3 h-3 text-white" />
-                  </div>
-                  <span className="text-xs text-neutral-400 dark:text-neutral-400">GX Agent</span>
-                  {message.metadata?.mode && MODES[message.metadata.mode as keyof typeof MODES] && (
-                    <span
-                      className="text-xs px-2 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: `${MODES[message.metadata.mode as keyof typeof MODES].color}20`,
-                        color: MODES[message.metadata.mode as keyof typeof MODES].color,
-                      }}
-                    >
-                      {MODES[message.metadata.mode as keyof typeof MODES].name}
-                    </span>
-                  )}
+          <div className={message.role === 'user' ? 'max-w-[70%]' : 'max-w-[85%] w-full'}>
+            {message.role === 'assistant' && (
+              <div className="flex items-center gap-2 mb-2">
+                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#22C55E] to-[#16a34a] flex items-center justify-center flex-shrink-0">
+                  <Bot className="w-3 h-3 text-white" />
                 </div>
-              )}
-
-              <div
-                className={`rounded-2xl p-4 ${
-                  message.role === 'user'
-                    ? 'bg-[#22C55E] text-white'
-                    : 'bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.06] backdrop-blur-sm text-neutral-700 dark:text-neutral-200'
-                }`}
-              >
-                {message.role === 'assistant' ? (
-                  <MarkdownMessage content={message.content} />
-                ) : (
-                  <p className="whitespace-pre-wrap">{message.content}</p>
+                <span className="text-xs font-medium text-neutral-400 dark:text-neutral-400">GX Agent</span>
+                {message.metadata?.mode && MODES[message.metadata.mode as keyof typeof MODES] && (
+                  <span
+                    className="text-xs px-2 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: `${MODES[message.metadata.mode as keyof typeof MODES].color}20`,
+                      color: MODES[message.metadata.mode as keyof typeof MODES].color,
+                    }}
+                  >
+                    {MODES[message.metadata.mode as keyof typeof MODES].name}
+                  </span>
                 )}
               </div>
+            )}
 
-              <span className="text-xs text-neutral-400 dark:text-neutral-500 mt-1 block">
-                {new Date(message.timestamp).toLocaleTimeString()}
-              </span>
+            <div className={`rounded-2xl ${
+              message.role === 'user'
+                ? 'bg-black/[0.08] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.06] text-gray-900 dark:text-white px-4 py-3'
+                : ''
+            }`}>
+              {message.role === 'assistant' ? (
+                <MarkdownMessage content={message.content} />
+              ) : (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>
+              )}
             </div>
+
+            <span className="text-xs text-neutral-400 dark:text-neutral-500 mt-1 block px-1">
+              {new Date(message.timestamp).toLocaleTimeString()}
+            </span>
           </div>
         </motion.div>
       ))}
@@ -726,37 +723,42 @@ export function GXAgent() {
         {!activeSession || messages.length === 0 ? renderWelcome() : renderMessages()}
 
         {/* Input */}
-        <div className="p-4 border-t border-black/[0.08] dark:border-white/[0.06]">
-          <div className="flex gap-3 items-end bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.10] dark:border-white/[0.08] rounded-2xl p-3 focus-within:border-[#22C55E]/40 transition-colors">
-            <textarea
-              ref={textareaRef}
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={
-                activeSession
-                  ? `Ask about ${MODES[activeMode].name.toLowerCase()}...`
-                  : 'Ask me about market research, growth strategy, or customer acquisition...'
-              }
-              rows={1}
-              className="flex-1 bg-transparent text-sm text-neutral-700 dark:text-neutral-200 placeholder-neutral-600 resize-none outline-none min-h-[24px]"
-              disabled={isProcessing}
-            />
-            <button
-              onClick={sendMessage}
-              disabled={!inputValue.trim() || isProcessing}
-              className={`flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all ${
-                inputValue.trim() && !isProcessing
-                  ? 'bg-[#22C55E] hover:bg-[#15803d] text-white'
-                  : 'bg-black/[0.05] dark:bg-white/[0.05] text-neutral-400 dark:text-neutral-600'
-              }`}
-            >
-              <Send className="w-4 h-4" />
-            </button>
+        <div className="flex-shrink-0 px-4 pb-4 pt-3">
+          <div className="max-w-4xl mx-auto">
+            <div className="relative flex flex-col rounded-2xl bg-white dark:bg-[#111214] border border-black/[0.10] dark:border-white/[0.08] focus-within:border-[#22C55E]/40 focus-within:shadow-[0_0_0_1px_rgba(34,197,94,0.15)] transition-all duration-200">
+              <textarea
+                ref={textareaRef}
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={
+                  activeSession
+                    ? `Ask about ${MODES[activeMode].name.toLowerCase()}...`
+                    : 'Ask me about market research, growth strategy, or customer acquisition...'
+                }
+                rows={1}
+                className="w-full px-4 py-3.5 bg-transparent text-gray-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 resize-none focus:outline-none min-h-[52px] max-h-[200px] text-[15px] leading-relaxed"
+                disabled={isProcessing}
+              />
+              <div className="flex items-center justify-between px-3 pb-2.5">
+                <span className="text-xs text-neutral-400 dark:text-neutral-600">
+                  Enter to send · Shift+Enter for new line
+                </span>
+                <button
+                  onClick={sendMessage}
+                  disabled={!inputValue.trim() || isProcessing}
+                  className={`flex items-center gap-2 px-4 py-1.5 rounded-xl text-sm font-medium transition-all disabled:opacity-40 ${
+                    inputValue.trim() && !isProcessing
+                      ? 'bg-[#22C55E] hover:bg-[#16a34a] text-white'
+                      : 'bg-black/[0.06] dark:bg-white/[0.06] text-neutral-400'
+                  }`}
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Send</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <p className="text-[10px] text-neutral-400 dark:text-neutral-600 text-center mt-2">
-            Press Enter to send · Shift+Enter for new line
-          </p>
         </div>
       </div>
     </div>

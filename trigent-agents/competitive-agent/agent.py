@@ -242,16 +242,55 @@ class CompetitiveAgent:
         scope: str,
         custom_system_prompt: Optional[str],
     ) -> str:
-        """Send tool results back to Gemini for final synthesis."""
+        """Send tool results back to Gemini for final synthesis.
+
+        Key design choices:
+        - Tools are NOT re-passed to prevent Gemini from looping into more tool calls
+        - Empty tool results trigger explicit knowledge-fallback instruction
+        - Synthesis failure falls back to a direct knowledge-based Gemini call (no tools)
+        """
         import httpx
 
         system_prompt = custom_system_prompt or self.system_prompt
         access_token = self._get_access_token()
 
-        # Build contents with tool result history
+        # Check if all tool results came back empty
+        all_empty = True
+        for _, _, result in tool_results:
+            try:
+                parsed = json.loads(result)
+                if parsed.get("total_found", 0) > 0 or parsed.get("results"):
+                    all_empty = False
+                    break
+                if parsed.get("error"):
+                    continue
+                # competitor_research tool returns a framework (not empty)
+                if "analysis_framework" in parsed or "instructions" in parsed:
+                    all_empty = False
+                    break
+            except Exception:
+                all_empty = False
+
+        # Build synthesis instruction based on tool results quality
+        if all_empty:
+            synthesis_note = (
+                "\n\n**IMPORTANT:** The real-time search tools returned no results "
+                "(likely due to API limitations or the company not being publicly indexed). "
+                "You MUST still provide a comprehensive, structured competitive analysis "
+                "using your built-in training knowledge. Do NOT mention the empty results — "
+                "just deliver the full analysis based on what you know about this industry, "
+                "market, and company type."
+            )
+        else:
+            synthesis_note = (
+                "\n\nUsing the tool data above plus your own knowledge, provide a "
+                "comprehensive competitive analysis. Fill in any gaps with your training knowledge."
+            )
+
+        # Build contents: prior context → tool exchange → synthesis request
         contents = []
 
-        # Add prior conversation context
+        # Prior conversation context (last 4 turns)
         if session_id in self._sessions:
             for turn in self._sessions[session_id][-4:]:
                 contents.append({
@@ -259,21 +298,24 @@ class CompetitiveAgent:
                     "parts": [{"text": turn["content"]}],
                 })
 
-        # Add tool invocations and results
-        func_call_parts = []
-        func_response_parts = []
+        # Tool invocations (model called tools)
+        func_call_parts = [
+            {"functionCall": {"name": func_name, "args": func_args}}
+            for func_name, func_args, _ in tool_results
+        ]
+        contents.append({"role": "model", "parts": func_call_parts})
 
-        for func_name, func_args, result in tool_results:
-            func_call_parts.append({"functionCall": {"name": func_name, "args": func_args}})
-            func_response_parts.append({
+        # Tool responses (results returned)
+        func_response_parts = [
+            {
                 "functionResponse": {
                     "name": func_name,
                     "response": {"content": result},
                 }
-            })
-
-        contents.append({"role": "model", "parts": func_call_parts})
-        contents.append({"role": "user", "parts": func_response_parts})
+            }
+            for func_name, _, result in tool_results
+        ]
+        contents.append({"role": "user", "parts": func_response_parts + [{"text": synthesis_note}]})
 
         body = {
             "contents": contents,
@@ -282,6 +324,7 @@ class CompetitiveAgent:
                 "maxOutputTokens": self.max_tokens,
                 "temperature": self.temperature,
             },
+            # NO tools here — prevents Gemini from calling tools again in synthesis
         }
 
         async with httpx.AsyncClient(timeout=180.0) as client:
@@ -295,26 +338,96 @@ class CompetitiveAgent:
             )
 
             if resp.status_code != 200:
-                logger.error(f"Follow-up Gemini error: {resp.text[:300]}")
-                # Return raw tool results as fallback
-                combined = []
-                for func_name, _, result in tool_results:
-                    try:
-                        combined.append(json.dumps(json.loads(result), indent=2))
-                    except Exception:
-                        combined.append(result)
-                return "\n\n".join(combined)
+                logger.error(f"Synthesis call failed ({resp.status_code}): {resp.text[:300]}")
+                # Fallback: direct Gemini call without any tools, pure knowledge
+                return await self._knowledge_fallback(
+                    session_id, scope, custom_system_prompt, access_token
+                )
 
             data = resp.json()
 
         candidates = data.get("candidates", [])
         if candidates:
             parts = candidates[0].get("content", {}).get("parts", [])
+            # If Gemini tried to call tools again (shouldn't happen), extract text anyway
             text_parts = [p.get("text", "") for p in parts if "text" in p]
             if text_parts:
                 return "\n".join(text_parts)
 
-        return "Analysis complete."
+        # Final fallback: generate from knowledge
+        return await self._knowledge_fallback(
+            session_id, scope, custom_system_prompt, access_token
+        )
+
+    async def _knowledge_fallback(
+        self,
+        session_id: str,
+        scope: str,
+        custom_system_prompt: Optional[str],
+        access_token: str,
+    ) -> str:
+        """Generate analysis from Gemini's training knowledge when tools fail."""
+        import httpx
+
+        system_prompt = custom_system_prompt or self.system_prompt
+
+        # Get the original user message from session
+        original_message = "Provide a comprehensive competitive analysis."
+        if session_id in self._sessions and self._sessions[session_id]:
+            last_user = next(
+                (t["content"] for t in reversed(self._sessions[session_id]) if t["role"] == "user"),
+                None
+            )
+            if last_user:
+                original_message = last_user
+
+        contents = [
+            {
+                "role": "user",
+                "parts": [{
+                    "text": (
+                        f"{original_message}\n\n"
+                        "Note: Real-time search tools are unavailable. "
+                        "Use your comprehensive training knowledge to provide a detailed, "
+                        "structured analysis with real competitor names, market data, and "
+                        "specific actionable recommendations."
+                    )
+                }],
+            }
+        ]
+
+        body = {
+            "contents": contents,
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "generationConfig": {
+                "maxOutputTokens": self.max_tokens,
+                "temperature": 0.5,
+            },
+        }
+
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                resp = await client.post(
+                    self._get_gemini_endpoint(),
+                    headers={
+                        "Authorization": f"Bearer {access_token}",
+                        "Content-Type": "application/json",
+                    },
+                    json=body,
+                )
+
+                if resp.status_code == 200:
+                    data = resp.json()
+                    candidates = data.get("candidates", [])
+                    if candidates:
+                        parts = candidates[0].get("content", {}).get("parts", [])
+                        text_parts = [p.get("text", "") for p in parts if "text" in p]
+                        if text_parts:
+                            return "\n".join(text_parts)
+        except Exception as e:
+            logger.error(f"Knowledge fallback failed: {e}")
+
+        return "I apologize, but I'm unable to generate the analysis at this time. Please try again."
 
     def _build_tool_declarations(self) -> list:
         """Build Gemini function declarations for available tools."""

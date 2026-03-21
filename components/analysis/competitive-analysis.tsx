@@ -598,60 +598,56 @@ export function CompetitiveAnalysis() {
 
   // ---- Messages ----
   const renderMessages = () => (
-    <div className="flex-1 overflow-y-auto p-6 space-y-6">
+    <div className="flex-1 overflow-y-auto p-6 space-y-5 max-w-4xl mx-auto w-full">
       {messages.map((message, index) => (
         <motion.div
           key={message.id}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: index * 0.02 }}
+          className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
         >
-          <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] ${message.role === 'user' ? 'order-2' : 'order-1'}`}>
-              {message.role === 'assistant' && (
-                <div className="flex items-center gap-2 mb-2">
-                  <div
-                    className="w-6 h-6 rounded-full flex items-center justify-center"
-                    style={{ background: `linear-gradient(135deg, ${BRAND}, #ea580c)` }}
-                  >
-                    <Bot className="w-3 h-3 text-white" />
-                  </div>
-                  <span className="text-xs text-neutral-400 dark:text-neutral-500">
-                    Competitive Intel
-                  </span>
-                  {message.metadata?.scope && (
-                    <span
-                      className="text-xs px-2 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: SCOPES[message.metadata.scope as Scope]?.color + '20' || BRAND + '20',
-                        color: SCOPES[message.metadata.scope as Scope]?.color || BRAND,
-                      }}
-                    >
-                      {SCOPES[message.metadata.scope as Scope]?.name || message.metadata.scope}
-                    </span>
-                  )}
+          <div className={message.role === 'user' ? 'max-w-[70%]' : 'max-w-[85%] w-full'}>
+            {message.role === 'assistant' && (
+              <div className="flex items-center gap-2 mb-2">
+                <div
+                  className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
+                  style={{ background: `linear-gradient(135deg, ${BRAND}, #ea580c)` }}
+                >
+                  <Bot className="w-3 h-3 text-white" />
                 </div>
-              )}
-
-              <div
-                className={`rounded-2xl p-4 ${
-                  message.role === 'user'
-                    ? 'text-white'
-                    : 'bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.06] backdrop-blur-sm'
-                }`}
-                style={message.role === 'user' ? { backgroundColor: BRAND } : {}}
-              >
-                {message.role === 'assistant' ? (
-                  <MarkdownMessage content={message.content} />
-                ) : (
-                  <p className="whitespace-pre-wrap text-sm">{message.content}</p>
+                <span className="text-xs font-medium text-neutral-400 dark:text-neutral-400">
+                  Competitive Intel
+                </span>
+                {message.metadata?.scope && (
+                  <span
+                    className="text-xs px-2 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: (SCOPES[message.metadata.scope as Scope]?.color ?? BRAND) + '20',
+                      color: SCOPES[message.metadata.scope as Scope]?.color ?? BRAND,
+                    }}
+                  >
+                    {SCOPES[message.metadata.scope as Scope]?.name ?? message.metadata.scope}
+                  </span>
                 )}
               </div>
+            )}
 
-              <span className="text-xs text-neutral-400 dark:text-neutral-600 mt-1 block">
-                {new Date(message.timestamp).toLocaleTimeString()}
-              </span>
+            <div className={`rounded-2xl ${
+              message.role === 'user'
+                ? 'bg-black/[0.08] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.06] text-gray-900 dark:text-white px-4 py-3'
+                : ''
+            }`}>
+              {message.role === 'assistant' ? (
+                <MarkdownMessage content={message.content} />
+              ) : (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>
+              )}
             </div>
+
+            <span className="text-xs text-neutral-400 dark:text-neutral-600 mt-1 block px-1">
+              {new Date(message.timestamp).toLocaleTimeString()}
+            </span>
           </div>
         </motion.div>
       ))}
@@ -906,40 +902,45 @@ export function CompetitiveAnalysis() {
         {!activeAnalysis || messages.length === 0 ? renderWelcome() : renderMessages()}
 
         {/* Input */}
-        <div className="p-4 border-t border-black/[0.08] dark:border-white/[0.06]">
-          <div
-            className="flex gap-3 items-end bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.10] dark:border-white/[0.08] rounded-2xl p-3 transition-colors focus-within:border-[#F97316]/40"
-          >
-            <textarea
-              ref={textareaRef}
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={
-                activeAnalysis
-                  ? `Ask about ${activeAnalysis.company || 'your brand'} competitors...`
-                  : 'Enter company name and ask about competitors, market position, or brand comparison...'
-              }
-              rows={1}
-              className="flex-1 bg-transparent text-sm text-gray-900 dark:text-neutral-200 placeholder-neutral-400 dark:placeholder-neutral-600 resize-none outline-none min-h-[24px]"
-              disabled={isProcessing}
-            />
-            <button
-              onClick={() => sendMessage()}
-              disabled={!inputValue.trim() || isProcessing}
-              className="flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all"
-              style={
-                inputValue.trim() && !isProcessing
-                  ? { backgroundColor: BRAND }
-                  : { backgroundColor: 'rgba(0,0,0,0.05)' }
-              }
-            >
-              <Send className={`w-4 h-4 ${inputValue.trim() && !isProcessing ? 'text-white' : 'text-neutral-400 dark:text-neutral-600'}`} />
-            </button>
+        <div className="flex-shrink-0 px-4 pb-4 pt-3">
+          <div className="max-w-4xl mx-auto">
+            <div className="relative flex flex-col rounded-2xl bg-white dark:bg-[#111214] border border-black/[0.10] dark:border-white/[0.08] focus-within:border-[#F97316]/40 focus-within:shadow-[0_0_0_1px_rgba(249,115,22,0.15)] transition-all duration-200">
+              <textarea
+                ref={textareaRef}
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={
+                  activeAnalysis
+                    ? `Ask about ${activeAnalysis.company || 'your brand'} competitors...`
+                    : 'Enter your company name and ask about competitors, market position, or strategic gaps...'
+                }
+                rows={1}
+                className="w-full px-4 py-3.5 bg-transparent text-gray-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 resize-none focus:outline-none min-h-[52px] max-h-[200px] text-[15px] leading-relaxed"
+                disabled={isProcessing}
+              />
+              <div className="flex items-center justify-between px-3 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-neutral-400 dark:text-neutral-600">
+                    Enter to send · Shift+Enter for new line
+                  </span>
+                </div>
+                <button
+                  onClick={() => sendMessage()}
+                  disabled={!inputValue.trim() || isProcessing}
+                  className="flex items-center gap-2 px-4 py-1.5 rounded-xl text-sm font-medium transition-all disabled:opacity-40"
+                  style={
+                    inputValue.trim() && !isProcessing
+                      ? { backgroundColor: BRAND, color: 'white' }
+                      : { backgroundColor: 'rgba(0,0,0,0.06)', color: '#9ca3af' }
+                  }
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Analyze</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <p className="text-[10px] text-neutral-400 dark:text-neutral-600 text-center mt-2">
-            Press Enter to send · Shift+Enter for new line
-          </p>
         </div>
       </div>
     </div>

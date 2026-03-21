@@ -60,7 +60,7 @@ export function DashboardLayout() {
 
   // Auto-collapse parent sidebar when entering agents with their own sidebars
   useEffect(() => {
-    const agentsWithSidebar = ['bi-agent', 'ai-agent', 'gx-agent', 'forge', 'trigent'];
+    const agentsWithSidebar = ['bi-agent', 'ai-agent', 'gx-agent', 'competitive', 'forge', 'trigent'];
     
     if (agentsWithSidebar.includes(activeAgent)) {
       // Save current state before collapsing
@@ -133,7 +133,7 @@ export function DashboardLayout() {
       <div className="flex-1 flex flex-col overflow-hidden w-full">
         <TopNavigation />
         {/* Agents with their own sidebars handle their own scrolling */}
-        {['bi-agent', 'ai-agent', 'gx-agent', 'trigent'].includes(activeAgent) ? (
+        {['bi-agent', 'ai-agent', 'gx-agent', 'competitive', 'trigent'].includes(activeAgent) ? (
           <main className="flex-1 overflow-hidden bg-[#060703]">
             {renderContent()}
           </main>
