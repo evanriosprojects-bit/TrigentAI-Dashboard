@@ -133,7 +133,7 @@ export function DashboardLayout() {
       <div className="flex-1 flex flex-col overflow-hidden w-full">
         <TopNavigation />
         {/* Agents with their own sidebars handle their own scrolling */}
-        {['bi-agent', 'ai-agent', 'gx-agent', 'competitive', 'trigent'].includes(activeAgent) ? (
+        {['bi-agent', 'ai-agent', 'gx-agent', 'competitive', 'trigent', 'news'].includes(activeAgent) ? (
           <main className="flex-1 overflow-hidden bg-[#060703]">
             {renderContent()}
           </main>

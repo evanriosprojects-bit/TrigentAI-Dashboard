@@ -2,246 +2,308 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchNews, type NewsArticle } from '@/lib/newsdata';
+import { Spinner } from '@heroui/react';
 import {
-  Input, Button, Chip, Spinner,
-} from '@heroui/react';
-import {
-  Search, ExternalLink, Clock, TrendingUp, Globe,
-  RefreshCw, Bookmark, BookmarkCheck, Flame,
-  BarChart2, Cpu, Heart, Zap, Award, Leaf,
-  ChevronDown,
+  Search, ExternalLink, RefreshCw, X,
+  TrendingUp, Cpu, BarChart2, Heart,
+  Globe, Award, Leaf, Flame, ChevronRight,
+  Bookmark, BookmarkCheck, MapPin, ChevronDown,
 } from 'lucide-react';
 
-// ─── Category config ─────────────────────────────────────────────────────────
+// ─── Categories ───────────────────────────────────────────────────────────────
 
-const CATEGORIES = [
-  { key: '', label: 'Top Stories', icon: Flame, color: 'from-orange-500 to-red-500', chipColor: 'warning' as const },
-  { key: 'business', label: 'Business', icon: BarChart2, color: 'from-blue-500 to-indigo-600', chipColor: 'primary' as const },
-  { key: 'technology', label: 'Technology', icon: Cpu, color: 'from-purple-500 to-violet-600', chipColor: 'secondary' as const },
-  { key: 'science', label: 'Science', icon: Zap, color: 'from-yellow-500 to-orange-500', chipColor: 'warning' as const },
-  { key: 'health', label: 'Health', icon: Heart, color: 'from-rose-500 to-pink-600', chipColor: 'danger' as const },
-  { key: 'world', label: 'World', icon: Globe, color: 'from-teal-500 to-cyan-600', chipColor: 'success' as const },
-  { key: 'sports', label: 'Sports', icon: Award, color: 'from-green-500 to-emerald-600', chipColor: 'success' as const },
-  { key: 'environment', label: 'Environment', icon: Leaf, color: 'from-emerald-500 to-green-600', chipColor: 'success' as const },
+const CATS = [
+  { key: '',             label: 'Top Stories',  Icon: Flame      },
+  { key: 'business',    label: 'Business',      Icon: BarChart2  },
+  { key: 'technology',  label: 'Technology',    Icon: Cpu        },
+  { key: 'world',       label: 'World',         Icon: Globe      },
+  { key: 'science',     label: 'Science',       Icon: TrendingUp },
+  { key: 'health',      label: 'Health',        Icon: Heart      },
+  { key: 'sports',      label: 'Sports',        Icon: Award      },
+  { key: 'environment', label: 'Environment',   Icon: Leaf       },
 ] as const;
+
+// Popular countries for the manual picker
+const COUNTRIES: { code: string; name: string; flag: string }[] = [
+  { code: '',   name: 'Worldwide',      flag: '🌍' },
+  { code: 'us', name: 'United States',  flag: '🇺🇸' },
+  { code: 'gb', name: 'United Kingdom', flag: '🇬🇧' },
+  { code: 'in', name: 'India',          flag: '🇮🇳' },
+  { code: 'au', name: 'Australia',      flag: '🇦🇺' },
+  { code: 'ca', name: 'Canada',         flag: '🇨🇦' },
+  { code: 'de', name: 'Germany',        flag: '🇩🇪' },
+  { code: 'fr', name: 'France',         flag: '🇫🇷' },
+  { code: 'sg', name: 'Singapore',      flag: '🇸🇬' },
+  { code: 'ae', name: 'UAE',            flag: '🇦🇪' },
+  { code: 'jp', name: 'Japan',          flag: '🇯🇵' },
+  { code: 'br', name: 'Brazil',         flag: '🇧🇷' },
+  { code: 'za', name: 'South Africa',   flag: '🇿🇦' },
+];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function timeAgo(dateStr: string): string {
-  const ms = Date.now() - new Date(dateStr).getTime();
-  const m = Math.floor(ms / 60000);
-  if (m < 1) return 'Just now';
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  const d = Math.floor(h / 24);
-  if (d < 7) return `${d}d ago`;
-  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+function timeAgo(d: string) {
+  const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000);
+  if (s < 60)    return 'Just now';
+  if (s < 3600)  return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
 }
 
-function sentimentBadge(s?: string) {
-  if (s === 'positive') return { label: '↑ Positive', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400' };
-  if (s === 'negative') return { label: '↓ Negative', cls: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400' };
+function srcLabel(a: NewsArticle) {
+  return a.source_name || a.source_id || '';
+}
+
+// Reverse geocode lat/lng → ISO country code (lowercase)
+async function reverseGeocode(lat: number, lng: number): Promise<{ code: string; name: string } | null> {
+  try {
+    const res = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`
+    );
+    const data = await res.json();
+    if (data.countryCode) {
+      return { code: data.countryCode.toLowerCase(), name: data.countryName || data.countryCode };
+    }
+  } catch (_) {}
   return null;
 }
 
-// ─── Skeleton card ────────────────────────────────────────────────────────────
+// ─── Skeleton ─────────────────────────────────────────────────────────────────
 
-function SkeletonCard() {
+function Skeleton({ className }: { className?: string }) {
+  return <div className={`animate-pulse rounded bg-white/[0.05] ${className ?? ''}`} />;
+}
+
+function HeroSkeleton() {
   return (
-    <div className="rounded-2xl overflow-hidden bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 animate-pulse">
-      <div className="h-44 bg-gray-200 dark:bg-gray-700" />
-      <div className="p-4 space-y-3">
-        <div className="h-3 w-24 bg-gray-200 dark:bg-gray-700 rounded" />
-        <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded" />
-        <div className="h-4 w-4/5 bg-gray-200 dark:bg-gray-700 rounded" />
-        <div className="h-3 w-1/2 bg-gray-200 dark:bg-gray-700 rounded" />
+    <div className="relative w-full h-[300px] md:h-[400px] rounded-2xl overflow-hidden bg-white/[0.04]">
+      <Skeleton className="absolute inset-0 rounded-none" />
+      <div className="absolute bottom-0 left-0 right-0 p-6 space-y-3">
+        <Skeleton className="h-3 w-20" />
+        <Skeleton className="h-7 w-4/5" />
+        <Skeleton className="h-4 w-3/5" />
+        <Skeleton className="h-3 w-28" />
       </div>
     </div>
   );
 }
 
-// ─── Hero article card ────────────────────────────────────────────────────────
+function CardSkeleton() {
+  return (
+    <div className="flex flex-col bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden">
+      <Skeleton className="h-[136px] rounded-none" />
+      <div className="p-4 space-y-2.5">
+        <Skeleton className="h-2.5 w-20" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-2.5 w-16" />
+      </div>
+    </div>
+  );
+}
+
+// ─── Location picker ──────────────────────────────────────────────────────────
+
+interface LocationState {
+  code: string;
+  name: string;
+  flag: string;
+  auto: boolean;
+}
+
+function LocationPicker({
+  location, onChange
+}: {
+  location: LocationState | null;
+  onChange: (c: { code: string; name: string; flag: string }) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const current = location
+    ? COUNTRIES.find(c => c.code === location.code) ?? COUNTRIES[0]
+    : COUNTRIES[0];
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all border ${
+          open
+            ? 'border-violet-500/40 bg-violet-600/10 text-violet-300'
+            : 'border-white/[0.08] bg-white/[0.04] text-white/50 hover:text-white/70 hover:border-white/20'
+        }`}
+      >
+        <MapPin size={10} className="flex-shrink-0" />
+        <span className="max-w-[90px] truncate">
+          {location ? (
+            <>{current.flag} {location.name}{location.auto && <span className="text-violet-400 ml-1">(auto)</span>}</>
+          ) : 'Worldwide'}
+        </span>
+        <ChevronDown size={9} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full mt-1 z-50 w-52 bg-[#13121F] border border-white/[0.10] rounded-xl shadow-2xl overflow-hidden">
+          <div className="px-3 py-2 border-b border-white/[0.06]">
+            <p className="text-[10px] text-white/30 font-medium uppercase tracking-widest">Choose location</p>
+          </div>
+          <div className="overflow-y-auto max-h-64">
+            {COUNTRIES.map(c => (
+              <button
+                key={c.code}
+                onClick={() => { onChange(c); setOpen(false); }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-white/[0.05] transition ${
+                  current.code === c.code ? 'bg-violet-600/10 text-violet-300' : 'text-white/60'
+                }`}
+              >
+                <span className="text-base leading-none">{c.flag}</span>
+                <span className="text-[12px] font-medium">{c.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Hero Card ────────────────────────────────────────────────────────────────
 
 function HeroCard({ article }: { article: NewsArticle }) {
-  const [bookmarked, setBookmarked] = useState(false);
-  const sbadge = sentimentBadge(article.sentiment);
+  const [saved, setSaved] = useState(false);
 
   return (
     <div
-      className="relative rounded-2xl overflow-hidden cursor-pointer group shadow-lg hover:shadow-2xl transition-all duration-300"
+      className="relative w-full h-[300px] md:h-[400px] rounded-2xl overflow-hidden cursor-pointer group"
       onClick={() => window.open(article.link, '_blank', 'noopener')}
     >
-      {/* Background image */}
-      <div className="relative h-72 sm:h-96">
-        {article.image_url ? (
-          <img
-            src={article.image_url}
-            alt={article.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-          />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-purple-600 to-indigo-700" />
+      {article.image_url ? (
+        <img
+          src={article.image_url}
+          alt={article.title}
+          className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+        />
+      ) : (
+        <div className="absolute inset-0 bg-gradient-to-br from-indigo-900 to-violet-950" />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
+
+      <button
+        className="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition"
+        onClick={e => { e.stopPropagation(); setSaved(s => !s); }}
+      >
+        {saved
+          ? <BookmarkCheck size={13} className="text-violet-400 fill-violet-400" />
+          : <Bookmark size={13} className="text-white/60" />}
+      </button>
+
+      <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8">
+        {article.category?.[0] && (
+          <span className="inline-block mb-3 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest rounded-full bg-violet-600/80 text-white backdrop-blur-sm">
+            {article.category[0]}
+          </span>
         )}
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-      </div>
-
-      {/* Content */}
-      <div className="absolute inset-0 flex flex-col justify-end p-5 sm:p-7">
-        <div className="flex items-center gap-2 mb-3 flex-wrap">
-          {article.category?.[0] && (
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-600 text-white uppercase tracking-wide">
-              {article.category[0]}
-            </span>
-          )}
-          {sbadge && (
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${sbadge.cls}`}>
-              {sbadge.label}
-            </span>
-          )}
-        </div>
-
-        <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug line-clamp-3 mb-3">
+        <h2 className="text-xl md:text-2xl font-bold text-white leading-snug mb-3 line-clamp-3">
           {article.title}
         </h2>
-
-        <p className="text-sm text-white/75 line-clamp-2 mb-4 hidden sm:block">
-          {article.description}
-        </p>
-
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            {article.source_icon && (
-              <img src={article.source_icon} alt="" className="w-5 h-5 rounded-full bg-white/20" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-            )}
-            <span className="text-xs text-white/80 font-medium">{article.source_name || article.source_id}</span>
-            <span className="text-white/40">·</span>
-            <span className="text-xs text-white/60 flex items-center gap-1">
-              <Clock size={11} /> {timeAgo(article.pubDate)}
-            </span>
-          </div>
-          <div className="flex gap-2">
-            <button
-              className="p-2 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-sm transition"
-              onClick={(e) => { e.stopPropagation(); setBookmarked(b => !b); }}
-            >
-              {bookmarked
-                ? <BookmarkCheck size={15} className="text-yellow-400 fill-yellow-400" />
-                : <Bookmark size={15} className="text-white" />}
-            </button>
-            <button className="p-2 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-sm transition">
-              <ExternalLink size={15} className="text-white" />
-            </button>
-          </div>
+        {article.description && (
+          <p className="hidden md:block text-sm text-white/55 mb-4 line-clamp-2 leading-relaxed">
+            {article.description}
+          </p>
+        )}
+        <div className="flex items-center gap-2 text-[11px] text-white/45">
+          {article.source_icon && (
+            <img src={article.source_icon} alt="" className="w-3.5 h-3.5 rounded-full"
+              onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+          )}
+          <span className="text-white/65 font-medium">{srcLabel(article)}</span>
+          <span className="opacity-40">&middot;</span>
+          <span>{timeAgo(article.pubDate)}</span>
+          <span className="hidden sm:flex items-center gap-1 text-violet-400/80 font-medium ml-1">
+            Read <ChevronRight size={11} />
+          </span>
         </div>
       </div>
     </div>
   );
 }
 
-// ─── Regular article card ─────────────────────────────────────────────────────
+// ─── Article Card ─────────────────────────────────────────────────────────────
 
 function ArticleCard({ article }: { article: NewsArticle }) {
-  const [bookmarked, setBookmarked] = useState(false);
-  const sbadge = sentimentBadge(article.sentiment);
-  const cat = CATEGORIES.find(c => article.category?.includes(c.key));
+  const [saved, setSaved] = useState(false);
+  const [imgErr, setImgErr] = useState(false);
 
   return (
     <div
-      className="group flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 hover:shadow-xl hover:border-purple-200 dark:hover:border-purple-800 transition-all duration-300 cursor-pointer"
+      className="group flex flex-col bg-white/[0.03] hover:bg-white/[0.055] border border-white/[0.06] hover:border-violet-500/25 rounded-xl overflow-hidden cursor-pointer transition-all duration-200"
       onClick={() => window.open(article.link, '_blank', 'noopener')}
     >
-      {/* Image */}
-      <div className="relative h-44 overflow-hidden flex-shrink-0">
-        {article.image_url ? (
+      <div className="relative h-[136px] flex-shrink-0 bg-white/[0.04] overflow-hidden">
+        {article.image_url && !imgErr ? (
           <img
             src={article.image_url}
             alt={article.title}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            onError={(e) => { e.currentTarget.style.display = 'none'; (e.currentTarget.parentElement as HTMLElement).classList.add('bg-gradient-to-br', cat?.color || 'from-purple-500 to-indigo-600'); }}
+            onError={() => setImgErr(true)}
           />
         ) : (
-          <div className={`w-full h-full bg-gradient-to-br ${cat?.color || 'from-purple-500 to-indigo-600'} flex items-center justify-center`}>
-            {cat ? <cat.icon size={40} className="text-white/40" /> : <Globe size={40} className="text-white/40" />}
+          <div className="w-full h-full flex items-center justify-center">
+            <Globe size={24} className="text-white/[0.07]" />
           </div>
         )}
-
-        {/* Bookmark button */}
         <button
-          className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-white/90 dark:bg-gray-900/90 shadow hover:scale-110 transition z-10"
-          onClick={(e) => { e.stopPropagation(); setBookmarked(b => !b); }}
+          className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all"
+          onClick={e => { e.stopPropagation(); setSaved(s => !s); }}
         >
-          {bookmarked
-            ? <BookmarkCheck size={14} className="text-yellow-500 fill-yellow-500" />
-            : <Bookmark size={14} className="text-gray-500 dark:text-gray-400" />}
+          {saved
+            ? <BookmarkCheck size={11} className="text-violet-400 fill-violet-400" />
+            : <Bookmark size={11} className="text-white/60" />}
         </button>
-
-        {/* Category pill */}
         {article.category?.[0] && (
-          <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/60 text-white backdrop-blur-sm uppercase tracking-wider">
+          <span className="absolute bottom-2 left-2 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider bg-black/60 text-white/65 rounded-full backdrop-blur-sm">
             {article.category[0]}
           </span>
         )}
       </div>
 
-      {/* Body */}
-      <div className="flex flex-col flex-1 p-4">
-        {/* Source row */}
-        <div className="flex items-center gap-1.5 mb-2.5">
+      <div className="flex flex-col flex-1 p-3.5">
+        <div className="flex items-center gap-1.5 mb-2">
           {article.source_icon && (
-            <img src={article.source_icon} alt="" className="w-4 h-4 rounded-full" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+            <img src={article.source_icon} alt="" className="w-3 h-3 rounded-full opacity-60"
+              onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
           )}
-          <span className="text-xs font-semibold text-purple-600 dark:text-purple-400 truncate max-w-[120px]">
-            {article.source_name || article.source_id}
+          <span className="text-[10px] font-semibold text-violet-400/75 truncate max-w-[90px]">
+            {srcLabel(article)}
           </span>
-          <span className="text-gray-300 dark:text-gray-600">·</span>
-          <span className="text-xs text-gray-400 flex items-center gap-0.5 whitespace-nowrap">
-            <Clock size={10} /> {timeAgo(article.pubDate)}
-          </span>
-          {sbadge && (
-            <>
-              <span className="text-gray-300 dark:text-gray-600 hidden sm:inline">·</span>
-              <span className={`hidden sm:inline px-1.5 py-0.5 rounded text-[10px] font-semibold ${sbadge.cls}`}>
-                {sbadge.label}
-              </span>
-            </>
-          )}
+          <span className="text-white/15 text-[10px]">&middot;</span>
+          <span className="text-[10px] text-white/25 whitespace-nowrap">{timeAgo(article.pubDate)}</span>
         </div>
 
-        {/* Title */}
-        <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white line-clamp-2 leading-snug mb-2 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
+        <h3 className="text-[13px] font-semibold text-white/80 leading-snug line-clamp-3 mb-2 group-hover:text-white transition-colors flex-1">
           {article.title}
         </h3>
 
-        {/* Description */}
-        {article.description && (
-          <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed flex-1 mb-3">
-            {article.description}
-          </p>
-        )}
-
-        {/* Keywords */}
-        {article.keywords && article.keywords.length > 0 && (
-          <div className="flex flex-wrap gap-1 mb-3">
-            {article.keywords.slice(0, 3).map((kw, i) => (
-              <span key={i} className="px-1.5 py-0.5 text-[10px] rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
-                {kw}
+        <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/[0.05]">
+          <div className="flex gap-1">
+            {article.keywords?.slice(0, 2).map((k, i) => (
+              <span key={i} className="text-[9px] px-1.5 py-0.5 rounded bg-white/[0.05] text-white/25">
+                {k}
               </span>
             ))}
           </div>
-        )}
-
-        {/* Footer */}
-        <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-800 mt-auto">
-          {article.creator?.[0] ? (
-            <span className="text-xs text-gray-400 truncate max-w-[120px]">By {article.creator[0]}</span>
-          ) : (
-            <span className="text-xs text-gray-300 dark:text-gray-600">{article.country?.[0]?.toUpperCase() || ''}</span>
-          )}
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-purple-600 dark:text-purple-400 group-hover:gap-2 transition-all">
-            Read more <ExternalLink size={11} />
+          <span className="text-[10px] text-violet-500/50 group-hover:text-violet-400 transition flex items-center gap-0.5">
+            Read <ExternalLink size={9} />
           </span>
         </div>
       </div>
@@ -249,38 +311,62 @@ function ArticleCard({ article }: { article: NewsArticle }) {
   );
 }
 
-// ─── Main page ────────────────────────────────────────────────────────────────
+// ─── Main Page ────────────────────────────────────────────────────────────────
 
 export function NewsFeedPage() {
-  const [articles, setArticles] = useState<NewsArticle[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [articles, setArticles]       = useState<NewsArticle[]>([]);
+  const [loading, setLoading]         = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState('');
-  const [nextPage, setNextPage] = useState<string | undefined>();
+  const [error, setError]             = useState<string | null>(null);
+  const [query, setQuery]             = useState('');
+  const [activeCat, setActiveCat]     = useState('');
+  const [nextPage, setNextPage]       = useState<string | undefined>();
+  const [location, setLocation]       = useState<LocationState | null>(null);
+  const [locLoading, setLocLoading]   = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const load = useCallback(async (opts: { reset?: boolean; page?: string; q?: string; cat?: string } = {}) => {
-    const isReset = opts.reset ?? true;
-    if (isReset) setLoading(true);
+  // Auto-detect location on mount
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    setLocLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      async pos => {
+        const result = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+        if (result) {
+          const flag = COUNTRIES.find(c => c.code === result.code)?.flag ?? '🌍';
+          setLocation({ code: result.code, name: result.name, flag, auto: true });
+        }
+        setLocLoading(false);
+      },
+      () => setLocLoading(false),
+      { timeout: 6000 }
+    );
+  }, []);
+
+  const load = useCallback(async (opts: {
+    reset?: boolean; page?: string; q?: string; cat?: string; loc?: string;
+  } = {}) => {
+    const isReset = opts.reset !== false;
+    if (isReset) { setLoading(true); setError(null); }
     else setLoadingMore(true);
-    setError(null);
 
     try {
-      const searchQ = opts.q ?? query;
-      const cat = opts.cat ?? activeCategory;
-      const params: any = { size: 10, language: 'en', prioritydomain: 'top' };
-      if (searchQ.trim()) params.q = searchQ.trim();
-      if (cat) params.category = cat;
-      if (!searchQ.trim() && !cat) params.category = 'top';
-      if (opts.page) params.page = opts.page;
+      const q   = opts.q   !== undefined ? opts.q   : query;
+      const cat = opts.cat !== undefined ? opts.cat : activeCat;
+      const loc = opts.loc !== undefined ? opts.loc : (location?.code ?? '');
 
-      const res = await fetchNews(params);
+      const params: any = { size: 10, language: 'en', prioritydomain: 'top' };
+      if (q.trim())   params.q        = q.trim();
+      if (cat)        params.category = cat;
+      if (loc)        params.country  = loc;
+      if (!q && !cat) params.category = 'top';
+      if (opts.page)  params.page     = opts.page;
+
+      const res   = await fetchNews(params);
       const items = res.results || [];
 
       if (isReset) setArticles(items);
-      else setArticles(prev => [...prev, ...items]);
+      else         setArticles(prev => [...prev, ...items]);
 
       setNextPage(res.nextPage || undefined);
     } catch (e: any) {
@@ -289,157 +375,168 @@ export function NewsFeedPage() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [query, activeCategory]);
+  }, [query, activeCat, location]);
 
-  useEffect(() => { load({ reset: true }); }, [activeCategory]);
+  // Reload when category or location changes
+  useEffect(() => { load({ reset: true }); }, [activeCat, location]); // eslint-disable-line
 
-  const handleSearch = () => { load({ reset: true, q: query }); };
-  const handleLoadMore = () => { if (nextPage) load({ reset: false, page: nextPage }); };
+  const handleSearch = () => load({ reset: true, q: query });
 
-  const activeCat = CATEGORIES.find(c => c.key === activeCategory) || CATEGORIES[0];
-  const heroArticle = articles[0];
-  const gridArticles = articles.slice(1);
+  const clearSearch = () => {
+    setQuery('');
+    load({ reset: true, q: '' });
+  };
+
+  const handleLocationChange = (c: { code: string; name: string; flag: string }) => {
+    setLocation({ ...c, auto: false });
+  };
+
+  const hero = articles[0];
+  const rest = articles.slice(1);
 
   return (
-    <div className="w-full h-full overflow-y-auto bg-gray-50 dark:bg-[#0a0a0f]">
-      <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 py-4 md:py-6 space-y-5 md:space-y-7">
+    <div className="h-full flex flex-col bg-[#060703] text-white">
 
-        {/* ── Header ─────────────────────────────────────────────── */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white flex items-center gap-2.5">
-              <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-purple-600 to-indigo-600 flex items-center justify-center flex-shrink-0">
-                <TrendingUp size={18} className="text-white" />
-              </span>
-              News Feed
-            </h1>
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5 ml-0.5">
-              Live headlines powered by NewsData.io
-            </p>
+      {/* ── Top bar ──────────────────────────────────────────────── */}
+      <div className="flex-shrink-0 border-b border-white/[0.06]">
+
+        {/* Title + location row */}
+        <div className="flex items-center justify-between px-5 pt-4 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center flex-shrink-0">
+              <TrendingUp size={13} className="text-white" />
+            </div>
+            <div>
+              <h1 className="text-sm font-bold text-white leading-none">News Feed</h1>
+              <p className="text-[10px] text-white/25 mt-0.5">
+                {locLoading ? 'Detecting location…' : location ? `Local news for ${location.name}` : 'Worldwide headlines'}
+              </p>
+            </div>
           </div>
-          <Button
-            isIconOnly
-            variant="flat"
-            size="sm"
-            className="rounded-xl"
-            onPress={() => load({ reset: true })}
-            isLoading={loading}
-          >
-            <RefreshCw size={16} />
-          </Button>
+
+          <div className="flex items-center gap-2">
+            <LocationPicker location={location} onChange={handleLocationChange} />
+            <button
+              onClick={() => load({ reset: true })}
+              disabled={loading}
+              className="w-7 h-7 rounded-lg border border-white/[0.08] flex items-center justify-center text-white/35 hover:text-white/60 hover:border-white/20 transition disabled:opacity-30"
+            >
+              <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
         </div>
 
-        {/* ── Search bar ─────────────────────────────────────────── */}
-        <div className="flex gap-2">
-          <Input
-            ref={inputRef}
-            placeholder="Search topics, companies, keywords…"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && handleSearch()}
-            startContent={<Search size={16} className="text-gray-400 flex-shrink-0" />}
-            classNames={{
-              inputWrapper: 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl h-11 shadow-sm',
-              input: 'text-sm',
-            }}
-          />
-          <Button
-            className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold rounded-xl px-5 h-11 flex-shrink-0"
-            onPress={handleSearch}
-          >
-            Search
-          </Button>
+        {/* Search */}
+        <div className="px-5 pb-3">
+          <div className="relative">
+            <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/25 pointer-events-none" />
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handleSearch()}
+              placeholder="Search topics, companies, keywords…"
+              className="w-full bg-white/[0.04] border border-white/[0.07] rounded-lg pl-8 pr-8 py-2 text-[13px] text-white placeholder-white/20 outline-none focus:border-violet-500/40 focus:bg-white/[0.06] transition"
+            />
+            {query && (
+              <button onClick={clearSearch} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/25 hover:text-white/50 transition">
+                <X size={12} />
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* ── Category pills ─────────────────────────────────────── */}
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1">
-          {CATEGORIES.map(cat => {
-            const isActive = cat.key === activeCategory;
+        {/* Category pills */}
+        <div className="flex gap-1.5 px-5 pb-3 overflow-x-auto scrollbar-hide">
+          {CATS.map(({ key, label, Icon }) => {
+            const active = key === activeCat;
             return (
               <button
-                key={cat.key}
-                onClick={() => setActiveCategory(cat.key)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 ${
-                  isActive
-                    ? 'bg-gradient-to-r ' + cat.color + ' text-white shadow-md'
-                    : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700 hover:border-purple-300 dark:hover:border-purple-600'
+                key={key}
+                onClick={() => { setActiveCat(key); setQuery(''); }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all flex-shrink-0 ${
+                  active
+                    ? 'bg-violet-600 text-white shadow-lg shadow-violet-900/40'
+                    : 'bg-white/[0.04] text-white/35 hover:bg-white/[0.08] hover:text-white/60 border border-white/[0.06]'
                 }`}
               >
-                <cat.icon size={12} />
-                {cat.label}
+                <Icon size={10} />
+                {label}
               </button>
             );
           })}
         </div>
+      </div>
 
-        {/* ── Content ────────────────────────────────────────────── */}
+      {/* ── Scrollable content ──────────────────────────────────── */}
+      <div className="flex-1 overflow-y-auto">
         {loading ? (
-          <div>
-            {/* Hero skeleton */}
-            <div className="rounded-2xl h-72 sm:h-96 bg-gray-200 dark:bg-gray-800 animate-pulse mb-5" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
+          <div className="p-5 space-y-4">
+            <HeroSkeleton />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)}
             </div>
           </div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
-              <Globe size={28} className="text-red-500" />
+          <div className="flex flex-col items-center justify-center h-64 px-6 text-center">
+            <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center mb-3">
+              <Globe size={18} className="text-red-400" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">Couldn't load news</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 max-w-xs">{error}</p>
-            <Button
-              className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-xl"
-              onPress={() => load({ reset: true })}
+            <p className="text-sm font-semibold text-white/60 mb-1">Could not load news</p>
+            <p className="text-xs text-white/25 mb-4 max-w-xs">{error}</p>
+            <button
+              onClick={() => load({ reset: true })}
+              className="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition"
             >
-              Try Again
-            </Button>
+              Try again
+            </button>
           </div>
         ) : articles.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center mb-4">
-              <Search size={28} className="text-purple-500" />
+          <div className="flex flex-col items-center justify-center h-64 text-center">
+            <div className="w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center mb-3">
+              <Search size={18} className="text-white/15" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">No articles found</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs">
-              Try a different search term or category
-            </p>
+            <p className="text-sm text-white/40">No articles found</p>
+            <p className="text-xs text-white/20 mt-1">Try a different search or category</p>
           </div>
         ) : (
-          <>
-            {/* Hero card */}
-            {heroArticle && <HeroCard article={heroArticle} />}
-
-            {/* Results count */}
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-gray-400 dark:text-gray-500">
-                Showing <span className="font-semibold text-gray-600 dark:text-gray-300">{articles.length}</span> articles
-                {activeCategory && <> in <span className="font-semibold text-purple-600 dark:text-purple-400">{activeCat.label}</span></>}
-              </p>
+          <div className="p-5 space-y-4">
+            {/* Context label */}
+            <div className="flex items-center gap-2 text-[11px] text-white/25">
+              {location && (
+                <span className="flex items-center gap-1 text-violet-400/60">
+                  <MapPin size={10} />
+                  {location.name}
+                  {location.auto && <span className="text-white/20">(auto)</span>}
+                  <span className="text-white/10 ml-1">&middot;</span>
+                </span>
+              )}
+              <span>{articles.length} articles</span>
+              {query && <span>&middot; "{query}"</span>}
             </div>
 
-            {/* Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
-              {gridArticles.map(article => (
-                <ArticleCard key={article.article_id} article={article} />
-              ))}
-            </div>
+            {hero && <HeroCard article={hero} />}
 
-            {/* Load more */}
-            {nextPage && (
-              <div className="flex justify-center pt-2 pb-4">
-                <Button
-                  variant="bordered"
-                  className="rounded-xl border-gray-200 dark:border-gray-700 text-sm font-medium px-8 h-11"
-                  endContent={<ChevronDown size={15} />}
-                  onPress={handleLoadMore}
-                  isLoading={loadingMore}
-                >
-                  {loadingMore ? 'Loading…' : 'Load more articles'}
-                </Button>
+            {rest.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {rest.map(a => <ArticleCard key={a.article_id} article={a} />)}
               </div>
             )}
-          </>
+
+            {nextPage && (
+              <div className="flex justify-center pb-4 pt-1">
+                <button
+                  onClick={() => load({ reset: false, page: nextPage })}
+                  disabled={loadingMore}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.06] text-white/40 hover:text-white/70 text-[12px] font-medium transition disabled:opacity-30"
+                >
+                  {loadingMore
+                    ? <><Spinner size="sm" color="white" /> Loading…</>
+                    : <>Load more <ChevronRight size={12} /></>}
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>
