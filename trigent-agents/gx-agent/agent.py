@@ -2,7 +2,7 @@
 TrigentAI Growth Experience (GX) Agent
 Built with Google ADK pattern - mirrors BI/AI Agent architecture.
 
-Model: gemini-2.5-flash (best quality for deep growth analysis)
+Model: gemini-3.1-flash-lite-preview (best quality for deep growth analysis)
 
 Supports three modes:
 1. Market Research - competitive analysis, market sizing, trend research
@@ -35,14 +35,14 @@ GOOGLE_CLOUD_LOCATION = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
 class GXAgent:
     """
     TrigentAI Growth Experience Agent.
-    Uses Gemini 2.5 Flash for deep market and growth analysis.
+    Uses Gemini 3.1 Flash-Lite (global endpoint) for fast growth and growth analysis.
     """
 
     def __init__(self):
         """Initialize the GX Agent with config, prompt, and tools."""
         self.config = self._load_config()
         self.system_prompt = self._load_system_prompt()
-        self.text_model = self.config.get("model", {}).get("text_model", "gemini-2.5-flash")
+        self.text_model = self.config.get("model", {}).get("text_model", "gemini-3.1-flash-lite-preview")
         self.temperature = self.config.get("model", {}).get("temperature", 0.7)
         self.max_tokens = self.config.get("model", {}).get("max_tokens", 8192)
 
@@ -99,7 +99,15 @@ class GXAgent:
         return credentials.token
 
     def _get_gemini_endpoint(self) -> str:
-        """Get the Vertex AI Gemini endpoint for gemini-2.5-flash."""
+        """Get the Vertex AI Gemini endpoint.
+        gemini-3.1 models require the global endpoint (v1beta1).
+        """
+        if "3.1" in self.text_model:
+            return (
+                f"https://aiplatform.googleapis.com/v1beta1/"
+                f"projects/{GOOGLE_CLOUD_PROJECT}/locations/global/"
+                f"publishers/google/models/{self.text_model}:generateContent"
+            )
         return (
             f"https://{GOOGLE_CLOUD_LOCATION}-aiplatform.googleapis.com/v1/"
             f"projects/{GOOGLE_CLOUD_PROJECT}/locations/{GOOGLE_CLOUD_LOCATION}/"

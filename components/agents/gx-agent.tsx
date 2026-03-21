@@ -29,19 +29,19 @@ const MarkdownMessage = ({ content }: { content: string }) => (
       ol: ({ children }) => <ol className="list-decimal list-inside my-2 space-y-1 text-neutral-700 dark:text-neutral-200">{children}</ol>,
       li: ({ children }) => <li className="ml-2 leading-relaxed">{children}</li>,
       blockquote: ({ children }) => (
-        <blockquote className="border-l-2 border-[#A855F7]/60 pl-4 my-3 text-neutral-400 dark:text-neutral-400 italic">{children}</blockquote>
+        <blockquote className="border-l-2 border-[#22C55E]/60 pl-4 my-3 text-neutral-400 dark:text-neutral-400 italic">{children}</blockquote>
       ),
       code: ({ className, children, ...props }) => {
         const isBlock = className?.includes('language-');
         if (isBlock) {
           return (
             <pre className="bg-[#0a0b0f] border border-black/[0.10] dark:border-white/[0.08] rounded-lg p-4 my-3 overflow-x-auto">
-              <code className="text-sm text-[#A855F7] font-mono whitespace-pre">{children}</code>
+              <code className="text-sm text-[#22C55E] font-mono whitespace-pre">{children}</code>
             </pre>
           );
         }
         return (
-          <code className="bg-black/[0.08] dark:bg-white/[0.08] px-1.5 py-0.5 rounded text-[#A855F7] text-sm font-mono" {...props}>
+          <code className="bg-black/[0.08] dark:bg-white/[0.08] px-1.5 py-0.5 rounded text-[#22C55E] text-sm font-mono" {...props}>
             {children}
           </code>
         );
@@ -56,7 +56,7 @@ const MarkdownMessage = ({ content }: { content: string }) => (
       td: ({ children }) => <td className="px-3 py-2 text-neutral-400 dark:text-neutral-300 border-b border-white/[0.04]">{children}</td>,
       tr: ({ children }) => <tr className="hover:bg-black/[0.02] dark:bg-white/[0.02] transition-colors">{children}</tr>,
       a: ({ href, children }) => (
-        <a href={href} target="_blank" rel="noopener noreferrer" className="text-[#A855F7] hover:underline">
+        <a href={href} target="_blank" rel="noopener noreferrer" className="text-[#22C55E] hover:underline">
           {children}
         </a>
       ),
@@ -90,7 +90,7 @@ const MODES = {
   research: {
     name: 'Market Research',
     icon: Globe,
-    color: '#A855F7',
+    color: '#22C55E',
     description: 'Market sizing, competitive analysis, trend research',
   },
   strategy: {
@@ -286,10 +286,13 @@ export function GXAgent() {
     // Update session title from first message
     if (session.messages.length === 0) {
       const updatedSession = { ...session, title: content.slice(0, 50), messages: updatedMessages };
-      const updatedSessions = sessions.map((s) => (s.id === session!.id ? updatedSession : s));
-      setSessions(updatedSessions);
-      saveSessions(updatedSessions);
+      setSessions((prev) => {
+        const next = prev.map((s) => (s.id === session!.id ? updatedSession : s));
+        saveSessions(next);
+        return next;
+      });
       setActiveSession(updatedSession);
+      session = updatedSession;
     }
 
     try {
@@ -333,11 +336,11 @@ export function GXAgent() {
         messages: finalMessages,
         updatedAt: new Date().toISOString(),
       };
-      const updatedSessions = sessions.map((s) =>
-        s.id === session!.id ? updatedSession : s,
-      );
-      setSessions(updatedSessions);
-      saveSessions(updatedSessions);
+      setSessions((prev) => {
+        const next = prev.map((s) => (s.id === session!.id ? updatedSession : s));
+        saveSessions(next);
+        return next;
+      });
       setActiveSession(updatedSession);
     } catch (err) {
       const errMessage: ChatMessage = {
@@ -370,7 +373,7 @@ export function GXAgent() {
       >
         {/* Header */}
         <div className="text-center space-y-3">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#A855F7] to-[#7c3aed] flex items-center justify-center mx-auto shadow-lg shadow-[#A855F7]/20">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#22C55E] to-[#16a34a] flex items-center justify-center mx-auto shadow-lg shadow-[#22C55E]/20">
             <BarChart2 className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-semibold text-white">Growth Experience Agent</h1>
@@ -420,7 +423,7 @@ export function GXAgent() {
               onClick={() => setInputValue(action.prompt)}
               className="flex items-center gap-3 p-4 rounded-xl border border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/[0.04] dark:bg-white/[0.04] transition-all text-left"
             >
-              <Sparkles className="w-4 h-4 text-[#A855F7] flex-shrink-0" />
+              <Sparkles className="w-4 h-4 text-[#22C55E] flex-shrink-0" />
               <span className="text-sm text-neutral-400 dark:text-neutral-300">{action.label}</span>
             </button>
           ))}
@@ -443,7 +446,7 @@ export function GXAgent() {
             <div className={`max-w-[80%] ${message.role === 'user' ? 'order-2' : 'order-1'}`}>
               {message.role === 'assistant' && (
                 <div className="flex items-center gap-2 mb-2">
-                  <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#A855F7] to-[#7c3aed] flex items-center justify-center">
+                  <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#22C55E] to-[#16a34a] flex items-center justify-center">
                     <Bot className="w-3 h-3 text-white" />
                   </div>
                   <span className="text-xs text-neutral-400 dark:text-neutral-400">GX Agent</span>
@@ -464,7 +467,7 @@ export function GXAgent() {
               <div
                 className={`rounded-2xl p-4 ${
                   message.role === 'user'
-                    ? 'bg-[#A855F7] text-white'
+                    ? 'bg-[#22C55E] text-white'
                     : 'bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.06] backdrop-blur-sm text-neutral-700 dark:text-neutral-200'
                 }`}
               >
@@ -633,7 +636,7 @@ export function GXAgent() {
             {/* Sidebar Header */}
             <div className="p-3 border-b border-black/[0.08] dark:border-white/[0.06]">
               <Button
-                className="w-full bg-gradient-to-r from-[#A855F7] to-[#7c3aed] text-white font-medium text-sm"
+                className="w-full bg-gradient-to-r from-[#22C55E] to-[#16a34a] text-white font-medium text-sm"
                 size="sm"
                 startContent={<Plus className="w-4 h-4" />}
                 onPress={createSession}
@@ -649,18 +652,6 @@ export function GXAgent() {
               {renderSessionGroup('Customer Acquisition', 'acquisition', acquisitionSessions)}
             </ScrollShadow>
 
-            {/* Sidebar footer */}
-            <div className="p-3 border-t border-black/[0.08] dark:border-white/[0.06]">
-              <div className="flex items-center gap-2 px-2">
-                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#A855F7] to-[#7c3aed] flex items-center justify-center">
-                  <BarChart2 className="w-3 h-3 text-white" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-medium text-gray-900 dark:text-white truncate">GX Agent</p>
-                  <p className="text-[10px] text-neutral-400 dark:text-neutral-500">gemini-2.5-flash</p>
-                </div>
-              </div>
-            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -699,7 +690,7 @@ export function GXAgent() {
             </div>
           ) : (
             <div className="flex items-center gap-2 flex-1">
-              <BarChart2 className="w-4 h-4 text-[#A855F7]" />
+              <BarChart2 className="w-4 h-4 text-[#22C55E]" />
               <span className="text-sm font-medium text-white">Growth Experience Agent</span>
             </div>
           )}
@@ -733,7 +724,7 @@ export function GXAgent() {
 
         {/* Input */}
         <div className="p-4 border-t border-black/[0.08] dark:border-white/[0.06]">
-          <div className="flex gap-3 items-end bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.10] dark:border-white/[0.08] rounded-2xl p-3 focus-within:border-[#A855F7]/40 transition-colors">
+          <div className="flex gap-3 items-end bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.10] dark:border-white/[0.08] rounded-2xl p-3 focus-within:border-[#22C55E]/40 transition-colors">
             <textarea
               ref={textareaRef}
               value={inputValue}
@@ -753,7 +744,7 @@ export function GXAgent() {
               disabled={!inputValue.trim() || isProcessing}
               className={`flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all ${
                 inputValue.trim() && !isProcessing
-                  ? 'bg-[#A855F7] hover:bg-[#9333ea] text-white'
+                  ? 'bg-[#22C55E] hover:bg-[#15803d] text-white'
                   : 'bg-black/[0.05] dark:bg-white/[0.05] text-neutral-400 dark:text-neutral-600'
               }`}
             >

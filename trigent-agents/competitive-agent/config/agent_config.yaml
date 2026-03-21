@@ -1,0 +1,68 @@
+# Competitive Intelligence Agent Configuration
+
+agent:
+  name: "TrigentAI Competitive Intelligence Agent"
+  description: "An AI-powered competitive analysis engine that maps your competitive landscape across local, regional, national, and global markets using Google Maps, Places API, and web intelligence."
+  version: "1.0.0"
+
+# Model Configuration
+model:
+  provider: "google"
+  text_model: "gemini-3-flash-preview"  # latest Gemini 3 flash model
+  temperature: 0.4  # lower = more factual/precise
+  max_tokens: 16384
+  top_p: 0.95
+
+# Analysis Scopes
+scopes:
+  local:
+    name: "Local"
+    description: "City / neighborhood level analysis"
+    color: "#22C55E"
+    radius_km: 10
+  regional:
+    name: "Regional"
+    description: "State / province level analysis"
+    color: "#3B82F6"
+    radius_km: 200
+  national:
+    name: "National"
+    description: "Country-wide competitive map"
+    color: "#F59E0B"
+    radius_km: 5000
+  global:
+    name: "Global"
+    description: "Worldwide competitive intelligence"
+    color: "#A855F7"
+    radius_km: null
+
+# Tools Configuration
+tools:
+  places_search_tool:
+    enabled: true
+    provider: "google_places"
+    max_results: 20
+
+  web_search_tool:
+    enabled: true
+    max_results: 10
+    provider: "duckduckgo"
+
+  competitor_research_tool:
+    enabled: true
+
+# Memory Configuration
+memory:
+  enabled: true
+  type: "conversation"
+  max_turns: 10
+
+# Logging
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# Rate Limiting
+rate_limits:
+  requests_per_minute: 30
+  tokens_per_minute: 200000

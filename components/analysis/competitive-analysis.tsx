@@ -1,649 +1,947 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Card, CardBody, Button, Input, Select, SelectItem, Chip, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, useDisclosure, Progress, Tabs, Tab } from '@heroui/react';
-import { MapPin, Search, TrendingUp, Building2, Users, DollarSign, Star, Plus, Eye, Download, Globe } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend } from 'recharts';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { Button, ScrollShadow, Input } from '@heroui/react';
+import {
+  Send, Plus, Trash2, PanelLeftClose, PanelLeft, Sparkles, Bot,
+  ChevronDown, ChevronRight, MapPin, Globe, Building2, TrendingUp,
+  BarChart3, Target, Zap, Search,
+} from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
-import { geminiService } from '@/lib/gemini';
+import AILoadingState from '@/components/ui/ai-loading-state';
+import { ConnectorDropdown } from '@/components/ui/connector-dropdown';
 
-interface Competitor {
+// ---- Brand color ----
+const BRAND = '#F97316'; // orange — competitive intelligence
+
+// ---- Markdown renderer ----
+const MarkdownMessage = ({ content }: { content: string }) => (
+  <ReactMarkdown
+    remarkPlugins={[remarkGfm]}
+    components={{
+      h1: ({ children }) => <h1 className="text-xl font-bold mt-4 mb-2 text-gray-900 dark:text-white">{children}</h1>,
+      h2: ({ children }) => <h2 className="text-lg font-semibold mt-4 mb-2 text-gray-900 dark:text-white">{children}</h2>,
+      h3: ({ children }) => <h3 className="text-base font-semibold mt-3 mb-1.5 text-gray-800 dark:text-white">{children}</h3>,
+      h4: ({ children }) => <h4 className="text-sm font-semibold mt-3 mb-1 text-gray-700 dark:text-neutral-200">{children}</h4>,
+      p: ({ children }) => <p className="mb-2 leading-relaxed text-neutral-700 dark:text-neutral-200">{children}</p>,
+      strong: ({ children }) => <strong className="font-semibold text-gray-900 dark:text-white">{children}</strong>,
+      em: ({ children }) => <em className="italic text-neutral-500 dark:text-neutral-300">{children}</em>,
+      ul: ({ children }) => <ul className="list-disc list-inside my-2 space-y-1 text-neutral-700 dark:text-neutral-200">{children}</ul>,
+      ol: ({ children }) => <ol className="list-decimal list-inside my-2 space-y-1 text-neutral-700 dark:text-neutral-200">{children}</ol>,
+      li: ({ children }) => <li className="ml-2 leading-relaxed">{children}</li>,
+      blockquote: ({ children }) => (
+        <blockquote className="border-l-2 pl-4 my-3 italic text-neutral-500 dark:text-neutral-400" style={{ borderColor: BRAND + '80' }}>{children}</blockquote>
+      ),
+      code: ({ className, children, ...props }) => {
+        const isBlock = className?.includes('language-');
+        if (isBlock) {
+          return (
+            <pre className="bg-black/[0.05] dark:bg-black/40 border border-black/[0.10] dark:border-white/[0.08] rounded-lg p-4 my-3 overflow-x-auto">
+              <code className="text-sm font-mono whitespace-pre" style={{ color: BRAND }}>{children}</code>
+            </pre>
+          );
+        }
+        return (
+          <code className="bg-black/[0.06] dark:bg-white/[0.08] px-1.5 py-0.5 rounded text-sm font-mono" style={{ color: BRAND }} {...props}>
+            {children}
+          </code>
+        );
+      },
+      table: ({ children }) => (
+        <div className="overflow-x-auto my-3 rounded-lg border border-black/[0.08] dark:border-white/[0.08]">
+          <table className="w-full text-sm border-collapse">{children}</table>
+        </div>
+      ),
+      thead: ({ children }) => <thead className="bg-black/[0.03] dark:bg-white/[0.04] border-b border-black/[0.10] dark:border-white/[0.08]">{children}</thead>,
+      th: ({ children }) => <th className="px-3 py-2.5 text-left font-semibold text-gray-900 dark:text-white text-xs uppercase tracking-wider">{children}</th>,
+      td: ({ children }) => <td className="px-3 py-2 text-neutral-600 dark:text-neutral-300 border-b border-black/[0.05] dark:border-white/[0.04]">{children}</td>,
+      tr: ({ children }) => <tr className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors">{children}</tr>,
+      a: ({ href, children }) => (
+        <a href={href} target="_blank" rel="noopener noreferrer" style={{ color: BRAND }} className="hover:underline">
+          {children}
+        </a>
+      ),
+      hr: () => <hr className="border-black/[0.08] dark:border-white/[0.08] my-4" />,
+    }}
+  >
+    {content}
+  </ReactMarkdown>
+);
+
+// ---- Types ----
+interface Analysis {
   id: string;
-  name: string;
-  location: string;
-  region: string;
-  marketShare: number;
-  revenue: string;
-  employees: string;
-  strengths: string[];
-  weaknesses: string[];
-  rating: number;
-  website?: string;
-  founded?: string;
+  title: string;
+  company: string;
+  location?: string;
+  industry?: string;
+  scope: Scope;
+  createdAt: string;
+  updatedAt: string;
+  messages: AnalysisMessage[];
 }
 
-const regions = [
-  { value: 'local', label: 'Local (City/County)' },
-  { value: 'regional', label: 'Regional (State/Province)' },
-  { value: 'national', label: 'National' },
-  { value: 'global', label: 'Global' }
+interface AnalysisMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  metadata?: { scope?: string; latency_ms?: number; model?: string };
+}
+
+type Scope = 'local' | 'regional' | 'national' | 'global';
+
+// ---- Constants ----
+const SCOPES: Record<Scope, { name: string; icon: typeof MapPin; color: string; description: string }> = {
+  local: {
+    name: 'Local',
+    icon: MapPin,
+    color: '#22C55E',
+    description: 'City / neighborhood',
+  },
+  regional: {
+    name: 'Regional',
+    icon: BarChart3,
+    color: '#3B82F6',
+    description: 'State / province',
+  },
+  national: {
+    name: 'National',
+    icon: Building2,
+    color: BRAND,
+    description: 'Country-wide',
+  },
+  global: {
+    name: 'Global',
+    icon: Globe,
+    color: '#A855F7',
+    description: 'Worldwide',
+  },
+};
+
+const QUICK_PROMPTS = [
+  {
+    icon: Target,
+    label: 'Full competitive landscape',
+    prompt: 'Give me a complete competitive landscape analysis — who are my top 5-7 competitors, how do they compare to my brand, and what are the biggest gaps I can exploit?',
+  },
+  {
+    icon: MapPin,
+    label: 'Local competitor map',
+    prompt: 'Map all my local competitors with their locations, ratings, and strengths. Which areas have the most competition density and where are the geographic gaps?',
+  },
+  {
+    icon: BarChart3,
+    label: 'Brand comparison table',
+    prompt: 'Build a detailed brand comparison table comparing my brand vs. the top 5 competitors across pricing, quality, service, digital presence, and market share.',
+  },
+  {
+    icon: TrendingUp,
+    label: 'Strategic opportunities',
+    prompt: 'Identify the top 5 strategic gaps in my competitive landscape — where are competitors weak, what customer needs are unmet, and what positioning can differentiate my brand?',
+  },
+  {
+    icon: Globe,
+    label: 'Global players in my space',
+    prompt: 'Who are the major global players in my industry? How are they positioned in my local market and what threat do they pose to my brand?',
+  },
+  {
+    icon: Zap,
+    label: 'Attack plan vs. #1 competitor',
+    prompt: "Who is my strongest competitor and what is their biggest vulnerability? Build me an attack plan to take market share from them in the next 6 months.",
+  },
 ];
 
+const STORAGE_KEY = 'trigentai-competitive-analyses';
+
+function loadAnalyses(): Analysis[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveAnalyses(analyses: Analysis[]) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(analyses));
+}
+
+// ---- Main Component ----
 export function CompetitiveAnalysis() {
-  const [competitors, setCompetitors] = useState<Competitor[]>([]);
-  const [selectedRegion, setSelectedRegion] = useState<string>('local');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCompetitor, setSelectedCompetitor] = useState<Competitor | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [newCompetitor, setNewCompetitor] = useState<Partial<Competitor>>({
-    region: 'local',
-    rating: 3
-  });
   const { user } = useAuthStore();
-  const { isOpen, onOpen, onOpenChange } = useDisclosure();
-  const { isOpen: isDetailOpen, onOpen: onDetailOpen, onOpenChange: onDetailOpenChange } = useDisclosure();
+  const [analyses, setAnalyses] = useState<Analysis[]>([]);
+  const [activeAnalysis, setActiveAnalysis] = useState<Analysis | null>(null);
+  const [messages, setMessages] = useState<AnalysisMessage[]>([]);
+  const [inputValue, setInputValue] = useState('');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [activeScope, setActiveScope] = useState<Scope>('local');
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [expandedScopes, setExpandedScopes] = useState<Record<Scope, boolean>>({
+    local: true,
+    regional: true,
+    national: true,
+    global: true,
+  });
 
+  // New analysis form
+  const [companyInput, setCompanyInput] = useState('');
+  const [locationInput, setLocationInput] = useState('');
+  const [industryInput, setIndustryInput] = useState('');
+  const [showNewForm, setShowNewForm] = useState(false);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Load from localStorage on mount
   useEffect(() => {
-    loadCompetitors();
-  }, [user]);
+    const loaded = loadAnalyses();
+    setAnalyses(loaded);
+  }, []);
 
-  const loadCompetitors = () => {
-    if (user) {
-      const saved = localStorage.getItem(`competitors_${user.id}`);
-      if (saved) {
-        setCompetitors(JSON.parse(saved));
-      } else {
-        // Sample data
-        const sampleCompetitors: Competitor[] = [
-          {
-            id: generateId(),
-            name: 'TechCorp Inc.',
-            location: 'San Francisco, CA',
-            region: 'national',
-            marketShare: 25,
-            revenue: '$50M+',
-            employees: '200-500',
-            strengths: ['Strong brand', 'Large customer base', 'Innovation'],
-            weaknesses: ['High prices', 'Customer service'],
-            rating: 4.2,
-            website: 'techcorp.com',
-            founded: '2015'
-          },
-          {
-            id: generateId(),
-            name: 'Local Solutions LLC',
-            location: 'Downtown Area',
-            region: 'local',
-            marketShare: 15,
-            revenue: '$5M-10M',
-            employees: '50-100',
-            strengths: ['Local presence', 'Personalized service'],
-            weaknesses: ['Limited resources', 'Small team'],
-            rating: 4.0,
-            founded: '2018'
-          },
-          {
-            id: generateId(),
-            name: 'Global Innovations Ltd',
-            location: 'Multiple Locations',
-            region: 'global',
-            marketShare: 35,
-            revenue: '$200M+',
-            employees: '1000+',
-            strengths: ['Global reach', 'Technology leadership', 'Capital'],
-            weaknesses: ['Slow decision making', 'Less flexible'],
-            rating: 4.5,
-            website: 'globalinnovations.com',
-            founded: '2010'
-          }
-        ];
-        setCompetitors(sampleCompetitors);
-        saveCompetitors(sampleCompetitors);
+  // Auto-scroll
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isProcessing]);
+
+  // Auto-resize textarea
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 160)}px`;
+    }
+  }, [inputValue]);
+
+  const createAnalysis = useCallback(
+    async (company?: string, location?: string, industry?: string, scope?: Scope) => {
+      if (!user) return;
+
+      const resolvedCompany = company || companyInput || 'My Brand';
+      const resolvedLocation = location || locationInput;
+      const resolvedIndustry = industry || industryInput;
+      const resolvedScope = scope || activeScope;
+
+      try {
+        const res = await fetch('/api/agent/competitive', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_session',
+            userId: user.id,
+            company: resolvedCompany,
+            location: resolvedLocation,
+            industry: resolvedIndustry,
+          }),
+        });
+        const data = await res.json();
+        const dbSession = data.session;
+
+        const newAnalysis: Analysis = {
+          id: dbSession?.id || `local-${Date.now()}`,
+          title: resolvedCompany ? `${resolvedCompany} Analysis` : `Analysis ${new Date().toLocaleDateString()}`,
+          company: resolvedCompany,
+          location: resolvedLocation || undefined,
+          industry: resolvedIndustry || undefined,
+          scope: resolvedScope,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          messages: [],
+        };
+
+        const updated = [newAnalysis, ...analyses];
+        setAnalyses(updated);
+        saveAnalyses(updated);
+        setActiveAnalysis(newAnalysis);
+        setMessages([]);
+        setActiveScope(resolvedScope);
+        setShowNewForm(false);
+        setCompanyInput('');
+        setLocationInput('');
+        setIndustryInput('');
+        return newAnalysis;
+      } catch {
+        const newAnalysis: Analysis = {
+          id: `local-${Date.now()}`,
+          title: resolvedCompany ? `${resolvedCompany} Analysis` : 'New Analysis',
+          company: resolvedCompany,
+          location: resolvedLocation || undefined,
+          industry: resolvedIndustry || undefined,
+          scope: resolvedScope,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          messages: [],
+        };
+        const updated = [newAnalysis, ...analyses];
+        setAnalyses(updated);
+        saveAnalyses(updated);
+        setActiveAnalysis(newAnalysis);
+        setMessages([]);
+        setShowNewForm(false);
+        setCompanyInput('');
+        setLocationInput('');
+        setIndustryInput('');
+        return newAnalysis;
+      }
+    },
+    [user, analyses, activeScope, companyInput, locationInput, industryInput],
+  );
+
+  const selectAnalysis = useCallback((analysis: Analysis) => {
+    setActiveAnalysis(analysis);
+    setMessages(analysis.messages || []);
+    setActiveScope(analysis.scope);
+    setDeleteConfirmId(null);
+  }, []);
+
+  const deleteAnalysis = useCallback(
+    (id: string) => {
+      const updated = analyses.filter((a) => a.id !== id);
+      setAnalyses(updated);
+      saveAnalyses(updated);
+      if (activeAnalysis?.id === id) {
+        setActiveAnalysis(null);
+        setMessages([]);
+      }
+      setDeleteConfirmId(null);
+    },
+    [analyses, activeAnalysis],
+  );
+
+  const sendMessage = useCallback(
+    async (overrideMessage?: string) => {
+      const content = (overrideMessage || inputValue).trim();
+      if (!content || isProcessing || !user) return;
+
+      let analysis: Analysis | null = activeAnalysis;
+      if (!analysis) {
+        analysis = (await createAnalysis()) ?? null;
+        if (!analysis) return;
+      }
+
+      const userMessage: AnalysisMessage = {
+        id: generateId(),
+        role: 'user',
+        content,
+        timestamp: new Date().toISOString(),
+      };
+
+      const updatedMessages = [...messages, userMessage];
+      setMessages(updatedMessages);
+      setInputValue('');
+      setIsProcessing(true);
+
+      // Update title from first message
+      if (analysis.messages.length === 0) {
+        const updatedAnalysis = {
+          ...analysis,
+          title: analysis.company !== 'My Brand'
+            ? `${analysis.company} Analysis`
+            : content.slice(0, 50),
+          messages: updatedMessages,
+        };
+        setAnalyses((prev) => {
+          const next = prev.map((a) => (a.id === analysis!.id ? updatedAnalysis : a));
+          saveAnalyses(next);
+          return next;
+        });
+        setActiveAnalysis(updatedAnalysis);
+        analysis = updatedAnalysis;
+      }
+
+      try {
+        const res = await fetch('/api/agent/competitive', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'analyze',
+            userId: user.id,
+            sessionId: analysis.id,
+            message: content,
+            scope: activeScope,
+            company: analysis.company,
+            location: analysis.location,
+            industry: analysis.industry,
+          }),
+        });
+
+        const responseText = await res.text();
+        let data: Record<string, unknown>;
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          throw new Error(`Server returned non-JSON: ${responseText.slice(0, 200)}`);
+        }
+
+        if (!res.ok) {
+          throw new Error((data.error as string) || 'Request failed');
+        }
+
+        const assistantMessage: AnalysisMessage = {
+          id: generateId(),
+          role: 'assistant',
+          content: (data.response as string) || 'No analysis generated.',
+          timestamp: new Date().toISOString(),
+          metadata: data.metadata as AnalysisMessage['metadata'],
+        };
+
+        const finalMessages = [...updatedMessages, assistantMessage];
+        setMessages(finalMessages);
+
+        const updatedAnalysis: Analysis = {
+          ...analysis,
+          messages: finalMessages,
+          updatedAt: new Date().toISOString(),
+        };
+        setAnalyses((prev) => {
+          const next = prev.map((a) => (a.id === analysis!.id ? updatedAnalysis : a));
+          saveAnalyses(next);
+          return next;
+        });
+        setActiveAnalysis(updatedAnalysis);
+      } catch (err) {
+        const errMessage: AnalysisMessage = {
+          id: generateId(),
+          role: 'assistant',
+          content: `Sorry, I encountered an error: ${err instanceof Error ? err.message : 'Unknown error'}. Please try again.`,
+          timestamp: new Date().toISOString(),
+        };
+        setMessages([...updatedMessages, errMessage]);
+      } finally {
+        setIsProcessing(false);
+      }
+    },
+    [inputValue, isProcessing, user, activeAnalysis, messages, activeScope, createAnalysis],
+  );
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  };
+
+  const handleQuickPrompt = async (prompt: string) => {
+    if (!activeAnalysis) {
+      if (!companyInput && !showNewForm) {
+        setShowNewForm(true);
+        setInputValue(prompt);
+        return;
       }
     }
+    setInputValue('');
+    await sendMessage(prompt);
   };
 
-  const saveCompetitors = (data: Competitor[]) => {
-    if (user) {
-      localStorage.setItem(`competitors_${user.id}`, JSON.stringify(data));
-      setCompetitors(data);
-    }
-  };
-
-  const addCompetitor = () => {
-    if (!newCompetitor.name || !newCompetitor.location) return;
-    
-    const competitor: Competitor = {
-      id: generateId(),
-      name: newCompetitor.name,
-      location: newCompetitor.location,
-      region: newCompetitor.region || 'local',
-      marketShare: newCompetitor.marketShare || 0,
-      revenue: newCompetitor.revenue || 'Unknown',
-      employees: newCompetitor.employees || 'Unknown',
-      strengths: newCompetitor.strengths || [],
-      weaknesses: newCompetitor.weaknesses || [],
-      rating: newCompetitor.rating || 3,
-      website: newCompetitor.website,
-      founded: newCompetitor.founded
-    };
-    
-    saveCompetitors([...competitors, competitor]);
-    setNewCompetitor({ region: 'local', rating: 3 });
-    onOpenChange();
-  };
-
-  const viewCompetitor = (competitor: Competitor) => {
-    setSelectedCompetitor(competitor);
-    onDetailOpen();
-  };
-
-  const deleteCompetitor = (id: string) => {
-    saveCompetitors(competitors.filter(c => c.id !== id));
-  };
-
-  const analyzeCompetitors = async () => {
-    setIsAnalyzing(true);
-    // Simulate analysis
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    setIsAnalyzing(false);
-  };
-
-  const filteredCompetitors = competitors.filter(c => {
-    const matchesRegion = selectedRegion === 'all' || c.region === selectedRegion;
-    const matchesSearch = !searchQuery || 
-      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.location.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesRegion && matchesSearch;
-  });
-
-  const marketShareData = filteredCompetitors.map(c => ({
-    name: c.name.length > 15 ? c.name.substring(0, 15) + '...' : c.name,
-    share: c.marketShare
-  }));
-
-  const comparisonData = selectedCompetitor ? [
-    {
-      metric: 'Market Share',
-      value: selectedCompetitor.marketShare,
-      fullMark: 100
-    },
-    {
-      metric: 'Brand Strength',
-      value: selectedCompetitor.rating * 20,
-      fullMark: 100
-    },
-    {
-      metric: 'Innovation',
-      value: selectedCompetitor.strengths.length * 20,
-      fullMark: 100
-    },
-    {
-      metric: 'Customer Base',
-      value: Math.random() * 100,
-      fullMark: 100
-    },
-    {
-      metric: 'Resources',
-      value: Math.random() * 100,
-      fullMark: 100
-    }
-  ] : [];
-
-  const exportAnalysis = () => {
-    const csv = [
-      ['Name', 'Location', 'Region', 'Market Share', 'Revenue', 'Employees', 'Rating'].join(','),
-      ...filteredCompetitors.map(c => 
-        [c.name, c.location, c.region, c.marketShare, c.revenue, c.employees, c.rating].join(',')
-      )
-    ].join('\n');
-    
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'competitive-analysis.csv';
-    a.click();
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center space-x-3 mb-2">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 flex items-center justify-center">
-              <Building2 className="w-6 h-6 text-white" />
-            </div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-              Competitive Analysis
-            </h1>
+  // ---- Welcome screen ----
+  const renderWelcome = () => (
+    <div className="flex-1 flex flex-col items-center justify-center p-6 overflow-y-auto">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full max-w-2xl space-y-6"
+      >
+        {/* Header */}
+        <div className="text-center space-y-3">
+          <div
+            className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-lg"
+            style={{ background: `linear-gradient(135deg, ${BRAND}, #ea580c)`, boxShadow: `0 8px 24px ${BRAND}30` }}
+          >
+            <Search className="w-8 h-8 text-white" />
           </div>
-          <p className="text-gray-600 dark:text-gray-400">
-            Location-based and global competitor intelligence
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">
+            Competitive Intelligence
+          </h1>
+          <p className="text-neutral-500 dark:text-neutral-400 text-sm max-w-md mx-auto">
+            Map your competitive landscape with precision — local competitors, brand comparisons,
+            geographic gaps, and strategic opportunities.
           </p>
         </div>
-        <div className="flex space-x-2">
-          <Button
-            color="primary"
-            startContent={<Plus className="w-4 h-4" />}
-            onClick={onOpen}
-          >
-            Add Competitor
-          </Button>
-          <Button
-            variant="light"
-            startContent={<Download className="w-4 h-4" />}
-            onClick={exportAnalysis}
-          >
-            Export
-          </Button>
-        </div>
-      </div>
 
-      {/* Filters */}
-      <Card>
-        <CardBody>
-          <div className="flex flex-col md:flex-row gap-4">
-            <Input
-              placeholder="Search competitors..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              startContent={<Search className="w-4 h-4 text-gray-400" />}
-              className="md:w-1/2"
-            />
-            <div className="flex gap-2">
-              {regions.map(region => (
-                <Button
-                  key={region.value}
-                  size="sm"
-                  variant={selectedRegion === region.value ? 'solid' : 'light'}
-                  color={selectedRegion === region.value ? 'primary' : 'default'}
-                  onClick={() => setSelectedRegion(region.value)}
-                >
-                  {region.label}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </CardBody>
-      </Card>
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20">
-          <CardBody className="p-4">
-            <div className="flex items-center space-x-3">
-              <Building2 className="w-8 h-8 text-blue-600 dark:text-blue-400" />
-              <div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                  {filteredCompetitors.length}
-                </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">Total Competitors</p>
-              </div>
-            </div>
-          </CardBody>
-        </Card>
-        
-        <Card className="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20">
-          <CardBody className="p-4">
-            <div className="flex items-center space-x-3">
-              <TrendingUp className="w-8 h-8 text-green-600 dark:text-green-400" />
-              <div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                  {Math.round(filteredCompetitors.reduce((sum, c) => sum + c.marketShare, 0))}%
-                </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">Total Market Share</p>
-              </div>
-            </div>
-          </CardBody>
-        </Card>
-        
-        <Card className="bg-gradient-to-r from-purple-50 to-violet-50 dark:from-purple-900/20 dark:to-violet-900/20">
-          <CardBody className="p-4">
-            <div className="flex items-center space-x-3">
-              <MapPin className="w-8 h-8 text-purple-600 dark:text-purple-400" />
-              <div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                  {new Set(filteredCompetitors.map(c => c.location)).size}
-                </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">Unique Locations</p>
-              </div>
-            </div>
-          </CardBody>
-        </Card>
-        
-        <Card className="bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/20">
-          <CardBody className="p-4">
-            <div className="flex items-center space-x-3">
-              <Star className="w-8 h-8 text-orange-600 dark:text-orange-400" />
-              <div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                  {(filteredCompetitors.reduce((sum, c) => sum + c.rating, 0) / filteredCompetitors.length || 0).toFixed(1)}
-                </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">Avg Rating</p>
-              </div>
-            </div>
-          </CardBody>
-        </Card>
-      </div>
-
-      {/* Market Share Chart */}
-      <Card>
-        <CardBody>
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            Market Share Distribution
-          </h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={marketShareData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
-              <YAxis label={{ value: 'Market Share (%)', angle: -90, position: 'insideLeft' }} />
-              <Tooltip />
-              <Bar dataKey="share" fill="#8B5CF6" />
-            </BarChart>
-          </ResponsiveContainer>
-        </CardBody>
-      </Card>
-
-      {/* Competitors List */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {filteredCompetitors.length === 0 ? (
-          <Card className="lg:col-span-2">
-            <CardBody className="text-center py-12">
-              <Building2 className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                No Competitors Found
-              </h3>
-              <p className="text-gray-600 dark:text-gray-400 mb-4">
-                Start tracking your competition by adding competitors
+        {/* New Analysis Form */}
+        <AnimatePresence>
+          {showNewForm ? (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-5 space-y-3"
+            >
+              <p className="text-sm font-medium text-gray-900 dark:text-white">
+                Start a New Analysis
               </p>
-              <Button color="primary" onClick={onOpen}>
-                Add First Competitor
-              </Button>
-            </CardBody>
-          </Card>
-        ) : (
-          filteredCompetitors.map(competitor => (
-            <Card key={competitor.id} className="hover:shadow-lg transition-shadow">
-              <CardBody className="p-6">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex-1">
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">
-                      {competitor.name}
-                    </h3>
-                    <div className="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-400">
-                      <MapPin className="w-4 h-4" />
-                      <span>{competitor.location}</span>
-                    </div>
-                  </div>
-                  <Chip size="sm" color="primary" variant="flat">
-                    {competitor.region}
-                  </Chip>
-                </div>
-
-                <div className="space-y-3 mb-4">
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-gray-600 dark:text-gray-400">Market Share</span>
-                      <span className="font-medium">{competitor.marketShare}%</span>
-                    </div>
-                    <Progress value={competitor.marketShare} size="sm" color="secondary" />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <p className="text-gray-600 dark:text-gray-400">Revenue</p>
-                      <p className="font-medium text-gray-900 dark:text-white">
-                        {competitor.revenue}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-gray-600 dark:text-gray-400">Employees</p>
-                      <p className="font-medium text-gray-900 dark:text-white">
-                        {competitor.employees}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center space-x-1">
-                    {[...Array(5)].map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`w-4 h-4 ${
-                          i < Math.floor(competitor.rating)
-                            ? 'text-yellow-400 fill-yellow-400'
-                            : 'text-gray-300'
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  size="sm"
+                  label="Company / Brand *"
+                  placeholder="e.g. Starbucks"
+                  value={companyInput}
+                  onValueChange={setCompanyInput}
+                  classNames={{
+                    input: 'bg-transparent text-gray-900 dark:text-white',
+                    inputWrapper: 'bg-black/[0.03] dark:bg-white/[0.04] border-black/[0.08] dark:border-white/[0.08]',
+                  }}
+                />
+                <Input
+                  size="sm"
+                  label="Industry *"
+                  placeholder="e.g. Coffee Shop, SaaS"
+                  value={industryInput}
+                  onValueChange={setIndustryInput}
+                  classNames={{
+                    input: 'bg-transparent text-gray-900 dark:text-white',
+                    inputWrapper: 'bg-black/[0.03] dark:bg-white/[0.04] border-black/[0.08] dark:border-white/[0.08]',
+                  }}
+                />
+                <Input
+                  size="sm"
+                  label="Location"
+                  placeholder="e.g. Austin, TX"
+                  value={locationInput}
+                  onValueChange={setLocationInput}
+                  classNames={{
+                    input: 'bg-transparent text-gray-900 dark:text-white',
+                    inputWrapper: 'bg-black/[0.03] dark:bg-white/[0.04] border-black/[0.08] dark:border-white/[0.08]',
+                  }}
+                />
+                {/* Scope picker */}
+                <div className="space-y-1.5">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 px-0.5">Scope</p>
+                  <div className="flex gap-1.5">
+                    {(Object.keys(SCOPES) as Scope[]).map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => setActiveScope(s)}
+                        className={`flex-1 py-1 rounded-lg text-[10px] font-medium transition-all border ${
+                          activeScope === s
+                            ? 'border-transparent text-white'
+                            : 'border-black/[0.08] dark:border-white/[0.08] text-neutral-500 dark:text-neutral-400 bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.03]'
                         }`}
-                      />
+                        style={activeScope === s ? { backgroundColor: SCOPES[s].color } : {}}
+                      >
+                        {SCOPES[s].name}
+                      </button>
                     ))}
-                    <span className="text-sm text-gray-600 dark:text-gray-400 ml-2">
-                      {competitor.rating.toFixed(1)}
-                    </span>
                   </div>
                 </div>
-
-                <div className="flex space-x-2">
-                  <Button
-                    size="sm"
-                    variant="flat"
-                    color="primary"
-                    onClick={() => viewCompetitor(competitor)}
-                    startContent={<Eye className="w-4 h-4" />}
-                  >
-                    View Details
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="light"
-                    color="danger"
-                    onClick={() => deleteCompetitor(competitor.id)}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              </CardBody>
-            </Card>
-          ))
-        )}
-      </div>
-
-      {/* Add Competitor Modal */}
-      <Modal isOpen={isOpen} onOpenChange={onOpenChange} size="2xl">
-        <ModalContent>
-          {(onClose) => (
-            <>
-              <ModalHeader>Add New Competitor</ModalHeader>
-              <ModalBody>
-                <div className="grid grid-cols-2 gap-4">
-                  <Input
-                    label="Company Name"
-                    placeholder="Enter company name"
-                    value={newCompetitor.name || ''}
-                    onChange={(e) => setNewCompetitor({ ...newCompetitor, name: e.target.value })}
-                  />
-                  <Input
-                    label="Location"
-                    placeholder="City, State/Country"
-                    value={newCompetitor.location || ''}
-                    onChange={(e) => setNewCompetitor({ ...newCompetitor, location: e.target.value })}
-                  />
-                  <Select
-                    label="Region"
-                    selectedKeys={[newCompetitor.region || 'local']}
-                    onChange={(e) => setNewCompetitor({ ...newCompetitor, region: e.target.value })}
-                  >
-                    {regions.map(region => (
-                      <SelectItem key={region.value}>
-                        {region.label}
-                      </SelectItem>
-                    ))}
-                  </Select>
-                  <Input
-                    label="Market Share %"
-                    type="number"
-                    placeholder="0-100"
-                    value={newCompetitor.marketShare?.toString() || ''}
-                    onChange={(e) => setNewCompetitor({ ...newCompetitor, marketShare: parseFloat(e.target.value) || 0 })}
-                  />
-                  <Input
-                    label="Revenue"
-                    placeholder="e.g., $10M-50M"
-                    value={newCompetitor.revenue || ''}
-                    onChange={(e) => setNewCompetitor({ ...newCompetitor, revenue: e.target.value })}
-                  />
-                  <Input
-                    label="Employees"
-                    placeholder="e.g., 50-100"
-                    value={newCompetitor.employees || ''}
-                    onChange={(e) => setNewCompetitor({ ...newCompetitor, employees: e.target.value })}
-                  />
-                  <Input
-                    label="Website"
-                    placeholder="example.com"
-                    value={newCompetitor.website || ''}
-                    onChange={(e) => setNewCompetitor({ ...newCompetitor, website: e.target.value })}
-                  />
-                  <Input
-                    label="Founded Year"
-                    placeholder="2020"
-                    value={newCompetitor.founded || ''}
-                    onChange={(e) => setNewCompetitor({ ...newCompetitor, founded: e.target.value })}
-                  />
-                </div>
-              </ModalBody>
-              <ModalFooter>
-                <Button color="danger" variant="light" onPress={onClose}>
+              </div>
+              <div className="flex gap-2 pt-1">
+                <Button
+                  size="sm"
+                  className="flex-1 text-white font-medium"
+                  style={{ background: `linear-gradient(135deg, ${BRAND}, #ea580c)` }}
+                  isDisabled={!companyInput || !industryInput}
+                  onPress={() => createAnalysis()}
+                >
+                  Start Analysis
+                </Button>
+                <Button
+                  size="sm"
+                  variant="flat"
+                  className="text-neutral-500"
+                  onPress={() => setShowNewForm(false)}
+                >
                   Cancel
                 </Button>
-                <Button
-                  color="primary"
-                  onPress={() => {
-                    addCompetitor();
-                    onClose();
-                  }}
-                  disabled={!newCompetitor.name || !newCompetitor.location}
-                >
-                  Add Competitor
-                </Button>
-              </ModalFooter>
-            </>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.button
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              onClick={() => setShowNewForm(true)}
+              className="w-full flex items-center justify-center gap-2 p-4 rounded-2xl border-2 border-dashed border-black/[0.10] dark:border-white/[0.10] hover:border-[#F97316]/50 transition-all text-neutral-400 hover:text-[#F97316] group"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="text-sm font-medium">New Analysis — enter company + location</span>
+            </motion.button>
           )}
-        </ModalContent>
-      </Modal>
+        </AnimatePresence>
 
-      {/* Competitor Detail Modal */}
-      {selectedCompetitor && (
-        <Modal isOpen={isDetailOpen} onOpenChange={onDetailOpenChange} size="3xl">
-          <ModalContent>
-            {(onClose) => (
-              <>
-                <ModalHeader>{selectedCompetitor.name} - Detailed Analysis</ModalHeader>
-                <ModalBody>
-                  <Tabs>
-                    <Tab key="overview" title="Overview">
-                      <div className="space-y-4 pt-4">
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">Location</p>
-                            <p className="font-medium">{selectedCompetitor.location}</p>
-                          </div>
-                          <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">Region</p>
-                            <Chip size="sm" color="primary">{selectedCompetitor.region}</Chip>
-                          </div>
-                          <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">Market Share</p>
-                            <p className="font-medium">{selectedCompetitor.marketShare}%</p>
-                          </div>
-                          <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">Revenue</p>
-                            <p className="font-medium">{selectedCompetitor.revenue}</p>
-                          </div>
-                          <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">Employees</p>
-                            <p className="font-medium">{selectedCompetitor.employees}</p>
-                          </div>
-                          <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">Rating</p>
-                            <div className="flex items-center">
-                              {[...Array(5)].map((_, i) => (
-                                <Star
-                                  key={i}
-                                  className={`w-4 h-4 ${
-                                    i < Math.floor(selectedCompetitor.rating)
-                                      ? 'text-yellow-400 fill-yellow-400'
-                                      : 'text-gray-300'
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </Tab>
-                    <Tab key="comparison" title="Comparison">
-                      <div className="pt-4">
-                        <ResponsiveContainer width="100%" height={400}>
-                          <RadarChart data={comparisonData}>
-                            <PolarGrid />
-                            <PolarAngleAxis dataKey="metric" />
-                            <PolarRadiusAxis angle={90} domain={[0, 100]} />
-                            <Radar
-                              name={selectedCompetitor.name}
-                              dataKey="value"
-                              stroke="#8B5CF6"
-                              fill="#8B5CF6"
-                              fillOpacity={0.6}
-                            />
-                            <Legend />
-                          </RadarChart>
-                        </ResponsiveContainer>
-                      </div>
-                    </Tab>
-                    <Tab key="swot" title="SWOT">
-                      <div className="grid grid-cols-2 gap-4 pt-4">
-                        <div>
-                          <h4 className="font-semibold text-green-600 dark:text-green-400 mb-2">
-                            Strengths
-                          </h4>
-                          <ul className="space-y-1">
-                            {selectedCompetitor.strengths.map((s, i) => (
-                              <li key={i} className="text-sm flex items-start">
-                                <span className="text-green-500 mr-2">✓</span>
-                                {s}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-red-600 dark:text-red-400 mb-2">
-                            Weaknesses
-                          </h4>
-                          <ul className="space-y-1">
-                            {selectedCompetitor.weaknesses.map((w, i) => (
-                              <li key={i} className="text-sm flex items-start">
-                                <span className="text-red-500 mr-2">×</span>
-                                {w}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      </div>
-                    </Tab>
-                  </Tabs>
-                </ModalBody>
-                <ModalFooter>
-                  <Button color="primary" variant="light" onPress={onClose}>
-                    Close
-                  </Button>
-                </ModalFooter>
-              </>
-            )}
-          </ModalContent>
-        </Modal>
+        {/* Quick prompts */}
+        <div>
+          <p className="text-xs font-medium text-neutral-400 dark:text-neutral-500 mb-3 uppercase tracking-wider">
+            Quick Analysis
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {QUICK_PROMPTS.map((prompt, i) => {
+              const Icon = prompt.icon;
+              return (
+                <button
+                  key={i}
+                  onClick={() => handleQuickPrompt(prompt.prompt)}
+                  className="flex items-center gap-3 p-3.5 rounded-xl border border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition-all text-left group"
+                >
+                  <div
+                    className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 opacity-80 group-hover:opacity-100 transition-opacity"
+                    style={{ backgroundColor: BRAND + '20' }}
+                  >
+                    <Icon className="w-3.5 h-3.5" style={{ color: BRAND }} />
+                  </div>
+                  <span className="text-xs text-neutral-500 dark:text-neutral-400 group-hover:text-gray-900 dark:group-hover:text-white transition-colors leading-snug">
+                    {prompt.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+
+  // ---- Messages ----
+  const renderMessages = () => (
+    <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      {messages.map((message, index) => (
+        <motion.div
+          key={message.id}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: index * 0.02 }}
+        >
+          <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+            <div className={`max-w-[85%] ${message.role === 'user' ? 'order-2' : 'order-1'}`}>
+              {message.role === 'assistant' && (
+                <div className="flex items-center gap-2 mb-2">
+                  <div
+                    className="w-6 h-6 rounded-full flex items-center justify-center"
+                    style={{ background: `linear-gradient(135deg, ${BRAND}, #ea580c)` }}
+                  >
+                    <Bot className="w-3 h-3 text-white" />
+                  </div>
+                  <span className="text-xs text-neutral-400 dark:text-neutral-500">
+                    Competitive Intel
+                  </span>
+                  {message.metadata?.scope && (
+                    <span
+                      className="text-xs px-2 py-0.5 rounded-full"
+                      style={{
+                        backgroundColor: SCOPES[message.metadata.scope as Scope]?.color + '20' || BRAND + '20',
+                        color: SCOPES[message.metadata.scope as Scope]?.color || BRAND,
+                      }}
+                    >
+                      {SCOPES[message.metadata.scope as Scope]?.name || message.metadata.scope}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div
+                className={`rounded-2xl p-4 ${
+                  message.role === 'user'
+                    ? 'text-white'
+                    : 'bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.06] backdrop-blur-sm'
+                }`}
+                style={message.role === 'user' ? { backgroundColor: BRAND } : {}}
+              >
+                {message.role === 'assistant' ? (
+                  <MarkdownMessage content={message.content} />
+                ) : (
+                  <p className="whitespace-pre-wrap text-sm">{message.content}</p>
+                )}
+              </div>
+
+              <span className="text-xs text-neutral-400 dark:text-neutral-600 mt-1 block">
+                {new Date(message.timestamp).toLocaleTimeString()}
+              </span>
+            </div>
+          </div>
+        </motion.div>
+      ))}
+
+      {isProcessing && (
+        <div className="flex justify-start">
+          <div className="bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.06] backdrop-blur-sm rounded-2xl p-4 min-w-[320px]">
+            <AILoadingState
+              customSequences={[
+                {
+                  status: 'Running competitive analysis',
+                  lines: [
+                    'Searching Google Places for local competitors...',
+                    'Profiling competitor brands and ratings...',
+                    'Building comparison matrix...',
+                    'Mapping geographic distribution...',
+                    'Identifying strategic gaps...',
+                    'Synthesizing recommendations...',
+                  ],
+                },
+              ]}
+            />
+          </div>
+        </div>
       )}
+
+      <div ref={messagesEndRef} />
+    </div>
+  );
+
+  // ---- Sidebar session group ----
+  const renderScopeGroup = (scope: Scope) => {
+    const scopeAnalyses = analyses.filter((a) => a.scope === scope);
+    const scopeInfo = SCOPES[scope];
+    const Icon = scopeInfo.icon;
+    const expanded = expandedScopes[scope];
+
+    if (scopeAnalyses.length === 0) return null;
+
+    return (
+      <div className="mb-2" key={scope}>
+        <button
+          onClick={() => setExpandedScopes((prev) => ({ ...prev, [scope]: !prev[scope] }))}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-all text-left"
+        >
+          {expanded ? (
+            <ChevronDown className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500" />
+          )}
+          <Icon className="w-3.5 h-3.5" style={{ color: scopeInfo.color }} />
+          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-300 flex-1">
+            {scopeInfo.name}
+          </span>
+          <span className="text-[10px] text-neutral-400 dark:text-neutral-500 bg-black/[0.05] dark:bg-white/[0.05] px-1.5 py-0.5 rounded-full">
+            {scopeAnalyses.length}
+          </span>
+        </button>
+
+        <AnimatePresence>
+          {expanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="overflow-hidden"
+            >
+              <div className="space-y-0.5 pl-2">
+                {scopeAnalyses.map((analysis) => (
+                  <div
+                    key={analysis.id}
+                    onClick={() => selectAnalysis(analysis)}
+                    className={`w-full text-left p-2.5 rounded-lg transition-all group cursor-pointer ${
+                      activeAnalysis?.id === analysis.id
+                        ? 'bg-black/[0.06] dark:bg-white/[0.06] border border-black/[0.12] dark:border-white/[0.10]'
+                        : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.03] border border-transparent'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-gray-900 dark:text-white truncate">
+                          {analysis.title}
+                        </p>
+                        <p className="text-[10px] text-neutral-400 dark:text-neutral-500">
+                          {analysis.location || analysis.industry || `${analysis.messages?.length || 0} msgs`}
+                        </p>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteConfirmId(analysis.id);
+                        }}
+                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-500/20 rounded transition-all"
+                      >
+                        <Trash2 className="w-3 h-3 text-red-400" />
+                      </button>
+                    </div>
+                    {deleteConfirmId === analysis.id && (
+                      <div
+                        className="mt-1.5 flex items-center gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <span className="text-[10px] text-neutral-400 flex-1">Delete?</span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteAnalysis(analysis.id);
+                          }}
+                          className="text-[10px] px-2 py-0.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded"
+                        >
+                          Yes
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteConfirmId(null);
+                          }}
+                          className="text-[10px] px-2 py-0.5 bg-black/[0.06] dark:bg-white/[0.06] text-neutral-400 rounded"
+                        >
+                          No
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  };
+
+  const hasAnyAnalyses = analyses.length > 0;
+
+  return (
+    <div className="h-full flex bg-gray-50 dark:bg-[#111214]">
+      {/* Sidebar */}
+      <AnimatePresence>
+        {isSidebarOpen && (
+          <motion.div
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 260, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="h-full border-r border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] flex flex-col overflow-hidden"
+          >
+            {/* Sidebar Header */}
+            <div className="p-3 border-b border-black/[0.08] dark:border-white/[0.06]">
+              <Button
+                className="w-full text-white font-medium text-sm"
+                size="sm"
+                startContent={<Plus className="w-4 h-4" />}
+                style={{ background: `linear-gradient(135deg, ${BRAND}, #ea580c)` }}
+                onPress={() => {
+                  setActiveAnalysis(null);
+                  setMessages([]);
+                  setShowNewForm(true);
+                }}
+              >
+                New Analysis
+              </Button>
+            </div>
+
+            {/* Sessions list */}
+            <ScrollShadow className="flex-1 overflow-y-auto p-2">
+              {hasAnyAnalyses ? (
+                (Object.keys(SCOPES) as Scope[]).map((scope) => renderScopeGroup(scope))
+              ) : (
+                <div className="px-3 py-6 text-center">
+                  <Search className="w-6 h-6 text-neutral-300 dark:text-neutral-600 mx-auto mb-2" />
+                  <p className="text-xs text-neutral-400 dark:text-neutral-500">
+                    No analyses yet
+                  </p>
+                  <p className="text-[10px] text-neutral-300 dark:text-neutral-600 mt-1">
+                    Click &ldquo;New Analysis&rdquo; to start
+                  </p>
+                </div>
+              )}
+            </ScrollShadow>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Main area */}
+      <div className="flex-1 flex flex-col h-full overflow-hidden">
+        {/* Top bar */}
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-black/[0.08] dark:border-white/[0.06]">
+          <button
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            className="p-1.5 rounded-lg hover:bg-black/[0.06] dark:hover:bg-white/[0.06] transition-colors text-neutral-400"
+          >
+            {isSidebarOpen ? (
+              <PanelLeftClose className="w-4 h-4" />
+            ) : (
+              <PanelLeft className="w-4 h-4" />
+            )}
+          </button>
+
+          {activeAnalysis ? (
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: SCOPES[activeAnalysis.scope].color }} />
+              <span className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                {activeAnalysis.title}
+              </span>
+              {activeAnalysis.location && (
+                <span className="text-xs text-neutral-400 dark:text-neutral-500 flex items-center gap-1 flex-shrink-0">
+                  <MapPin className="w-3 h-3" />
+                  {activeAnalysis.location}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 flex-1">
+              <Search className="w-4 h-4" style={{ color: BRAND }} />
+              <span className="text-sm font-medium text-gray-900 dark:text-white">
+                Competitive Intelligence
+              </span>
+            </div>
+          )}
+
+          {/* Scope tabs (when analysis active) */}
+          {activeAnalysis && (
+            <div className="flex items-center gap-1 bg-black/[0.03] dark:bg-white/[0.03] rounded-lg p-1">
+              {(Object.keys(SCOPES) as Scope[]).map((s) => {
+                const info = SCOPES[s];
+                const Icon = info.icon;
+                const isActive = activeScope === s;
+                return (
+                  <button
+                    key={s}
+                    onClick={() => setActiveScope(s)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
+                      isActive
+                        ? 'bg-black/[0.08] dark:bg-white/[0.08] text-gray-900 dark:text-white'
+                        : 'text-neutral-400 dark:text-neutral-500 hover:text-gray-900 dark:hover:text-neutral-300'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3" style={{ color: isActive ? info.color : undefined }} />
+                    <span className="hidden lg:inline">{info.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <ConnectorDropdown />
+        </div>
+
+        {/* Content */}
+        {!activeAnalysis || messages.length === 0 ? renderWelcome() : renderMessages()}
+
+        {/* Input */}
+        <div className="p-4 border-t border-black/[0.08] dark:border-white/[0.06]">
+          <div
+            className="flex gap-3 items-end bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.10] dark:border-white/[0.08] rounded-2xl p-3 transition-colors focus-within:border-[#F97316]/40"
+          >
+            <textarea
+              ref={textareaRef}
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                activeAnalysis
+                  ? `Ask about ${activeAnalysis.company || 'your brand'} competitors...`
+                  : 'Enter company name and ask about competitors, market position, or brand comparison...'
+              }
+              rows={1}
+              className="flex-1 bg-transparent text-sm text-gray-900 dark:text-neutral-200 placeholder-neutral-400 dark:placeholder-neutral-600 resize-none outline-none min-h-[24px]"
+              disabled={isProcessing}
+            />
+            <button
+              onClick={() => sendMessage()}
+              disabled={!inputValue.trim() || isProcessing}
+              className="flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all"
+              style={
+                inputValue.trim() && !isProcessing
+                  ? { backgroundColor: BRAND }
+                  : { backgroundColor: 'rgba(0,0,0,0.05)' }
+              }
+            >
+              <Send className={`w-4 h-4 ${inputValue.trim() && !isProcessing ? 'text-white' : 'text-neutral-400 dark:text-neutral-600'}`} />
+            </button>
+          </div>
+          <p className="text-[10px] text-neutral-400 dark:text-neutral-600 text-center mt-2">
+            Press Enter to send · Shift+Enter for new line
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
