@@ -188,14 +188,14 @@ export function TopNavigation() {
 
           {/* Theme Toggle - Simplified for mobile */}
           <div className="hidden sm:flex items-center space-x-2">
-            <Sun className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+            <Sun className="w-4 h-4 text-neutral-500 dark:text-neutral-400" />
             <Switch
               isSelected={theme === 'dark'}
               onValueChange={(checked) => setTheme(checked ? 'dark' : 'light')}
               color="primary"
               size="sm"
             />
-            <Moon className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+            <Moon className="w-4 h-4 text-neutral-500 dark:text-neutral-400" />
           </div>
           
           {/* Mobile theme toggle */}
@@ -216,7 +216,7 @@ export function TopNavigation() {
                 isIconOnly
                 variant="light"
                 size="sm"
-                className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                className="text-neutral-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-gray-200"
               >
                 <Badge content={notifications.length} color="danger" size="sm">
                   <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -232,7 +232,7 @@ export function TopNavigation() {
                 >
                   <div>
                     <p className="text-xs sm:text-sm font-medium">{notification.message}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{notification.time}</p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">{notification.time}</p>
                   </div>
                 </DropdownItem>
               ))}
@@ -244,12 +244,12 @@ export function TopNavigation() {
             <DropdownTrigger>
               <Avatar
                 as="button"
-                className="transition-transform ring-2 ring-transparent hover:ring-[#9CF35B]/50"
+                className="transition-transform ring-2 ring-transparent hover:ring-[#E93841]/50"
                 name={user?.name}
                 size="sm"
                 src={user?.avatar}
                 classNames={{
-                  base: "bg-gradient-to-br from-[#9CF35B] to-[#7dc959]",
+                  base: "bg-gradient-to-br from-[#E93841] to-[#7dc959]",
                   name: "text-gray-900 font-medium"
                 }}
               />
@@ -275,7 +275,7 @@ export function TopNavigation() {
                       size="md"
                       src={user?.avatar}
                       classNames={{
-                        base: "bg-gradient-to-br from-[#9CF35B] to-[#7dc959]",
+                        base: "bg-gradient-to-br from-[#E93841] to-[#7dc959]",
                         name: "text-gray-900 font-semibold"
                       }}
                     />
@@ -283,7 +283,7 @@ export function TopNavigation() {
                       <p className="font-semibold text-gray-900 dark:text-white">
                         {user?.name || 'User'}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
                         {user?.email || 'user@trigentai.com'}
                       </p>
                     </div>
@@ -298,8 +298,8 @@ export function TopNavigation() {
               <DropdownSection showDivider>
                 <DropdownItem
                   key="profile"
-                  startContent={<User className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
-                  endContent={<span className="text-xs text-gray-500 dark:text-gray-400">1</span>}
+                  startContent={<User className="w-4 h-4 text-gray-600 dark:text-neutral-400" />}
+                  endContent={<span className="text-xs text-neutral-500 dark:text-neutral-400">1</span>}
                   onClick={() => handleNavigate('settings')}
                   className="text-gray-800 dark:text-gray-200"
                 >
@@ -307,8 +307,8 @@ export function TopNavigation() {
                 </DropdownItem>
                 <DropdownItem
                   key="appearance"
-                  startContent={<Palette className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
-                  endContent={<span className="text-xs text-gray-500 dark:text-gray-400">2</span>}
+                  startContent={<Palette className="w-4 h-4 text-gray-600 dark:text-neutral-400" />}
+                  endContent={<span className="text-xs text-neutral-500 dark:text-neutral-400">2</span>}
                   onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                   className="text-gray-800 dark:text-gray-200"
                 >
@@ -316,8 +316,8 @@ export function TopNavigation() {
                 </DropdownItem>
                 <DropdownItem
                   key="settings"
-                  startContent={<Settings className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
-                  endContent={<span className="text-xs text-gray-500 dark:text-gray-400">3</span>}
+                  startContent={<Settings className="w-4 h-4 text-gray-600 dark:text-neutral-400" />}
+                  endContent={<span className="text-xs text-neutral-500 dark:text-neutral-400">3</span>}
                   onClick={() => handleNavigate('settings')}
                   className="text-gray-800 dark:text-gray-200"
                 >
@@ -325,8 +325,8 @@ export function TopNavigation() {
                 </DropdownItem>
                 <DropdownItem
                   key="notifications"
-                  startContent={<Bell className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
-                  endContent={<span className="text-xs text-gray-500 dark:text-gray-400">4</span>}
+                  startContent={<Bell className="w-4 h-4 text-gray-600 dark:text-neutral-400" />}
+                  endContent={<span className="text-xs text-neutral-500 dark:text-neutral-400">4</span>}
                   className="text-gray-800 dark:text-gray-200"
                 >
                   Notifications
@@ -349,7 +349,7 @@ export function TopNavigation() {
                 </DropdownItem>
                 <DropdownItem
                   key="referrals"
-                  startContent={<Gift className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
+                  startContent={<Gift className="w-4 h-4 text-gray-600 dark:text-neutral-400" />}
                   className="text-gray-800 dark:text-gray-200"
                 >
                   Referrals
@@ -360,16 +360,16 @@ export function TopNavigation() {
               <DropdownSection showDivider>
                 <DropdownItem
                   key="whats-new"
-                  startContent={<Sparkles className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
-                  endContent={<ExternalLink className="w-3 h-3 text-gray-500 dark:text-gray-400" />}
+                  startContent={<Sparkles className="w-4 h-4 text-gray-600 dark:text-neutral-400" />}
+                  endContent={<ExternalLink className="w-3 h-3 text-neutral-500 dark:text-neutral-400" />}
                   className="text-gray-800 dark:text-gray-200"
                 >
                   What&apos;s new?
                 </DropdownItem>
                 <DropdownItem
                   key="help"
-                  startContent={<HelpCircle className="w-4 h-4 text-gray-600 dark:text-gray-400" />}
-                  endContent={<ExternalLink className="w-3 h-3 text-gray-500 dark:text-gray-400" />}
+                  startContent={<HelpCircle className="w-4 h-4 text-gray-600 dark:text-neutral-400" />}
+                  endContent={<ExternalLink className="w-3 h-3 text-neutral-500 dark:text-neutral-400" />}
                   className="text-gray-800 dark:text-gray-200"
                 >
                   Get help?
@@ -384,7 +384,7 @@ export function TopNavigation() {
                   textValue="Workspaces"
                   isReadOnly
                 >
-                  <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                  <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">
                     Workspaces
                   </p>
                 </DropdownItem>
@@ -394,18 +394,18 @@ export function TopNavigation() {
                   <DropdownItem
                     key={`workspace-${workspace.id}`}
                     startContent={
-                      <div className="w-6 h-6 rounded bg-gradient-to-br from-[#9CF35B] to-[#7dc959] flex items-center justify-center">
+                      <div className="w-6 h-6 rounded bg-gradient-to-br from-[#E93841] to-[#7dc959] flex items-center justify-center">
                         <Building2 className="w-3.5 h-3.5 text-gray-900" />
                       </div>
                     }
                     endContent={
                       currentWorkspace?.id === workspace.id ? (
-                        <Check className="w-4 h-4 text-[#9CF35B]" />
+                        <Check className="w-4 h-4 text-[#E93841]" />
                       ) : null
                     }
                     onClick={() => setCurrentWorkspace(workspace)}
                     className={`text-gray-800 dark:text-gray-200 ${
-                      currentWorkspace?.id === workspace.id ? 'bg-[#9CF35B]/10' : ''
+                      currentWorkspace?.id === workspace.id ? 'bg-[#E93841]/10' : ''
                     }`}
                   >
                     {workspace.name}
@@ -415,9 +415,9 @@ export function TopNavigation() {
               <DropdownSection showDivider>
                 <DropdownItem
                   key="add-workspace"
-                  startContent={<Plus className="w-4 h-4 text-[#9CF35B]" />}
+                  startContent={<Plus className="w-4 h-4 text-[#E93841]" />}
                   onClick={() => setIsWorkspaceModalOpen(true)}
-                  className="text-[#9CF35B]"
+                  className="text-[#E93841]"
                 >
                   Create new workspace
                 </DropdownItem>
@@ -444,8 +444,8 @@ export function TopNavigation() {
         isOpen={isWorkspaceModalOpen} 
         onClose={() => setIsWorkspaceModalOpen(false)}
         classNames={{
-          base: 'bg-white dark:bg-[#0a0b08] border border-gray-200 dark:border-gray-800',
-          header: 'border-b border-gray-200 dark:border-gray-800',
+          base: 'bg-white dark:bg-[#0a0b08] border border-gray-200 dark:border-white/[0.06]',
+          header: 'border-b border-gray-200 dark:border-white/[0.06]',
         }}
       >
         <ModalContent>
@@ -461,7 +461,7 @@ export function TopNavigation() {
               classNames={{
                 label: 'text-gray-700 dark:text-gray-300',
                 input: 'text-gray-900 dark:text-white',
-                inputWrapper: 'bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700',
+                inputWrapper: 'bg-gray-50 dark:bg-white/[0.04] border border-gray-200 dark:border-gray-700',
               }}
             />
           </ModalBody>
@@ -469,12 +469,12 @@ export function TopNavigation() {
             <Button 
               variant="light" 
               onPress={() => setIsWorkspaceModalOpen(false)}
-              className="text-gray-600 dark:text-gray-400"
+              className="text-gray-600 dark:text-neutral-400"
             >
               Cancel
             </Button>
             <Button 
-              className="bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-gray-900 font-medium"
+              className="bg-gradient-to-r from-[#E93841] to-[#7dc959] text-gray-900 font-medium"
               onPress={() => {
                 if (newWorkspaceName.trim() && addWorkspace) {
                   addWorkspace({

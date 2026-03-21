@@ -2,8 +2,9 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Card, CardBody, Button, Input, Switch, Tabs, Tab, Select, SelectItem, Avatar, Chip, Textarea } from '@heroui/react';
-import { User, Lock, Bell, Palette, Database, Key, Shield, Download, Upload, Trash2, Crown, Clock, CheckCircle, Zap, Camera, X, Plus, Globe, MapPin, Linkedin, Github, Twitter, Link as LinkIcon, Image as ImageIcon } from 'lucide-react';
+import { User, Lock, Bell, Palette, Database, Key, Shield, Download, Upload, Trash2, Crown, Clock, CheckCircle, Zap, Camera, X, Plus, Globe, MapPin, Linkedin, Github, Twitter, Link as LinkIcon, Image as ImageIcon, Building2 } from 'lucide-react';
 import { useAuthStore, useAppStore } from '@/lib/store';
+import { useOnboardingStore } from '@/lib/onboarding-store';
 import { useTheme } from 'next-themes';
 import { geminiService } from '@/lib/gemini';
 import { DatabaseService } from '@/lib/database';
@@ -11,6 +12,7 @@ import { useSupabaseAuth } from '@/lib/hooks/use-supabase-auth';
 
 export function SettingsPage() {
   const { user, logout, isTrialExpired, getTrialDaysLeft, updateSubscription } = useAuthStore();
+  const { data: onboardingData } = useOnboardingStore();
   const { user: authUser } = useSupabaseAuth();
   const { theme, setTheme } = useTheme();
   const coverInputRef = useRef<HTMLInputElement>(null);
@@ -203,7 +205,7 @@ export function SettingsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Settings</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">
+          <p className="text-gray-600 dark:text-neutral-400 mt-1">
             Manage your account and application preferences
           </p>
         </div>
@@ -232,13 +234,13 @@ export function SettingsPage() {
                       ) : subscriptionType === 'trial' ? (
                         <Clock className="w-6 h-6 text-orange-500" />
                       ) : (
-                        <User className="w-6 h-6 text-gray-500" />
+                        <User className="w-6 h-6 text-neutral-500" />
                       )}
                       <div>
                         <h4 className="font-medium text-gray-900 dark:text-white">
                           {subscriptionType === 'pro' ? 'Pro Plan' : subscriptionType === 'trial' ? 'Free Trial' : 'Free Plan'}
                         </h4>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                        <p className="text-sm text-gray-600 dark:text-neutral-400">
                           {subscriptionType === 'pro' 
                             ? 'Full access to all features'
                             : subscriptionType === 'trial'
@@ -280,11 +282,11 @@ export function SettingsPage() {
                       { feature: 'Priority Support', free: false, pro: true },
                       { feature: 'Team Collaboration', free: false, pro: true },
                     ].map((item) => (
-                      <div key={item.feature} className="flex items-center justify-between py-2 border-b border-gray-200 dark:border-gray-700 last:border-0">
-                        <span className="text-sm text-gray-700 dark:text-gray-300">{item.feature}</span>
+                      <div key={item.feature} className="flex items-center justify-between py-2 border-b border-gray-200 dark:border-white/[0.06] last:border-0">
+                        <span className="text-sm text-gray-700 dark:text-neutral-300">{item.feature}</span>
                         <div className="flex space-x-4">
                           <div className="flex items-center space-x-1">
-                            <span className="text-xs text-gray-500">Free</span>
+                            <span className="text-xs text-neutral-500">Free</span>
                             {item.free ? (
                               <CheckCircle className="w-4 h-4 text-green-500" />
                             ) : (
@@ -292,7 +294,7 @@ export function SettingsPage() {
                             )}
                           </div>
                           <div className="flex items-center space-x-1">
-                            <span className="text-xs text-gray-500">Pro</span>
+                            <span className="text-xs text-neutral-500">Pro</span>
                             <CheckCircle className="w-4 h-4 text-green-500" />
                           </div>
                         </div>
@@ -329,11 +331,11 @@ export function SettingsPage() {
         <Tab key="profile" title="Profile">
           <div className="mt-6 space-y-6">
             {/* Cover Image Section */}
-            <Card className="overflow-hidden bg-[#0a0b08] border border-gray-800">
+            <Card className="overflow-hidden bg-[#0a0b08] border border-white/[0.06]">
               <div className="relative">
                 {/* Cover Image */}
                 <div 
-                  className="h-40 bg-gradient-to-br from-[#9CF35B]/20 via-[#0d0e0a] to-[#25C6F7]/10 relative"
+                  className="h-40 bg-gradient-to-br from-[#E93841]/20 via-[#0d0e0a] to-[#25C6F7]/10 relative"
                   style={coverImage ? { 
                     backgroundImage: `url(${coverImage})`,
                     backgroundSize: 'cover',
@@ -373,7 +375,7 @@ export function SettingsPage() {
                       className="hidden" 
                     />
                     <button 
-                      className="absolute bottom-0 right-0 w-8 h-8 bg-[#9CF35B] rounded-full flex items-center justify-center text-gray-900 hover:bg-[#8ae34a] transition-colors"
+                      className="absolute bottom-0 right-0 w-8 h-8 bg-[#E93841] rounded-full flex items-center justify-center text-gray-900 hover:bg-[#c72d35] transition-colors"
                       onClick={() => avatarInputRef.current?.click()}
                     >
                       <Camera className="w-4 h-4" />
@@ -386,19 +388,19 @@ export function SettingsPage() {
                 <div className="flex justify-between items-start mb-6">
                   <div>
                     <h3 className="text-xl font-semibold text-white">{user?.name}</h3>
-                    <p className="text-gray-400 text-sm">{user?.email}</p>
+                    <p className="text-neutral-400 text-sm">{user?.email}</p>
                   </div>
                   <div className="flex gap-2">
                     <Button
                       size="sm"
                       variant="bordered"
-                      className="border-gray-700 text-gray-300 hover:border-red-500 hover:text-red-400"
+                      className="border-white/[0.06] text-neutral-300 hover:border-red-500 hover:text-red-400"
                     >
                       Delete photo
                     </Button>
                     <Button
                       size="sm"
-                      className="bg-[#9CF35B] text-gray-900 font-medium hover:bg-[#8ae34a]"
+                      className="bg-[#E93841] text-gray-900 font-medium hover:bg-[#c72d35]"
                       onPress={() => avatarInputRef.current?.click()}
                     >
                       Upload new photo
@@ -410,7 +412,7 @@ export function SettingsPage() {
                 <div className="space-y-6">
                   {/* Full Name */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                    <label className="text-sm font-medium text-gray-300 pt-3">Full name</label>
+                    <label className="text-sm font-medium text-neutral-300 pt-3">Full name</label>
                     <div className="md:col-span-2">
                       <Input
                         placeholder="Enter your full name"
@@ -418,7 +420,7 @@ export function SettingsPage() {
                         onChange={(e) => setProfile({ ...profile, name: e.target.value })}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                         }}
                       />
                     </div>
@@ -426,10 +428,10 @@ export function SettingsPage() {
                   
                   {/* Username */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                    <label className="text-sm font-medium text-gray-300 pt-3">Username</label>
+                    <label className="text-sm font-medium text-neutral-300 pt-3">Username</label>
                     <div className="md:col-span-2">
                       <div className="flex">
-                        <span className="inline-flex items-center px-3 text-sm text-gray-500 bg-[#151612] border border-r-0 border-gray-700 rounded-l-xl">
+                        <span className="inline-flex items-center px-3 text-sm text-neutral-500 bg-white/[0.02] border border-r-0 border-white/[0.06] rounded-l-xl">
                           trigentai.com/
                         </span>
                         <Input
@@ -439,7 +441,7 @@ export function SettingsPage() {
                           classNames={{
                             base: 'flex-1',
                             input: 'text-white',
-                            inputWrapper: 'bg-[#0d0e0a] border border-gray-700 rounded-l-none hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                            inputWrapper: 'bg-white/[0.03] border border-white/[0.06] rounded-l-none hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                           }}
                         />
                       </div>
@@ -448,7 +450,7 @@ export function SettingsPage() {
                   
                   {/* About You */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                    <label className="text-sm font-medium text-gray-300 pt-3">About you</label>
+                    <label className="text-sm font-medium text-neutral-300 pt-3">About you</label>
                     <div className="md:col-span-2">
                       <Textarea
                         placeholder="Tell us about yourself..."
@@ -457,16 +459,16 @@ export function SettingsPage() {
                         minRows={3}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                         }}
                       />
-                      <p className="text-xs text-gray-500 mt-1">Brief description for your profile.</p>
+                      <p className="text-xs text-neutral-500 mt-1">Brief description for your profile.</p>
                     </div>
                   </div>
                   
                   {/* Skills */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                    <label className="text-sm font-medium text-gray-300 pt-3">Skills</label>
+                    <label className="text-sm font-medium text-neutral-300 pt-3">Skills</label>
                     <div className="md:col-span-2">
                       <div className="flex flex-wrap gap-2 mb-3">
                         {skills.map((skill) => (
@@ -475,9 +477,9 @@ export function SettingsPage() {
                             onClose={() => handleRemoveSkill(skill)}
                             variant="flat"
                             classNames={{
-                              base: 'bg-[#9CF35B]/10 border border-[#9CF35B]/30',
-                              content: 'text-[#9CF35B] text-sm',
-                              closeButton: 'text-[#9CF35B]/70 hover:text-[#9CF35B]'
+                              base: 'bg-[#E93841]/10 border border-[#E93841]/30',
+                              content: 'text-[#E93841] text-sm',
+                              closeButton: 'text-[#E93841]/70 hover:text-[#E93841]'
                             }}
                           >
                             {skill}
@@ -492,12 +494,12 @@ export function SettingsPage() {
                           onKeyDown={(e) => e.key === 'Enter' && handleAddSkill()}
                           classNames={{
                             input: 'text-white',
-                            inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                            inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                           }}
                         />
                         <Button
                           isIconOnly
-                          className="bg-[#9CF35B]/10 text-[#9CF35B] border border-[#9CF35B]/30"
+                          className="bg-[#E93841]/10 text-[#E93841] border border-[#E93841]/30"
                           onPress={handleAddSkill}
                         >
                           <Plus className="w-4 h-4" />
@@ -508,7 +510,7 @@ export function SettingsPage() {
                   
                   {/* Company */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                    <label className="text-sm font-medium text-gray-300 pt-3">Company</label>
+                    <label className="text-sm font-medium text-neutral-300 pt-3">Company</label>
                     <div className="md:col-span-2">
                       <Input
                         placeholder="Your company name"
@@ -516,7 +518,7 @@ export function SettingsPage() {
                         onChange={(e) => setProfile({ ...profile, company: e.target.value })}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                         }}
                       />
                     </div>
@@ -524,7 +526,7 @@ export function SettingsPage() {
                   
                   {/* Role */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                    <label className="text-sm font-medium text-gray-300 pt-3">Role</label>
+                    <label className="text-sm font-medium text-neutral-300 pt-3">Role</label>
                     <div className="md:col-span-2">
                       <Input
                         placeholder="Your role"
@@ -532,7 +534,7 @@ export function SettingsPage() {
                         onChange={(e) => setProfile({ ...profile, role: e.target.value })}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                         }}
                       />
                     </div>
@@ -540,16 +542,16 @@ export function SettingsPage() {
                   
                   {/* Personal Website */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                    <label className="text-sm font-medium text-gray-300 pt-3">Personal website</label>
+                    <label className="text-sm font-medium text-neutral-300 pt-3">Personal website</label>
                     <div className="md:col-span-2">
                       <Input
                         placeholder="https://yourwebsite.com"
                         value={profile.website}
                         onChange={(e) => setProfile({ ...profile, website: e.target.value })}
-                        startContent={<Globe className="w-4 h-4 text-gray-500" />}
+                        startContent={<Globe className="w-4 h-4 text-neutral-500" />}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                         }}
                       />
                     </div>
@@ -557,16 +559,16 @@ export function SettingsPage() {
                   
                   {/* Location & Timezone */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                    <label className="text-sm font-medium text-gray-300 pt-3">Location & Timezone</label>
+                    <label className="text-sm font-medium text-neutral-300 pt-3">Location & Timezone</label>
                     <div className="md:col-span-2 grid grid-cols-2 gap-4">
                       <Input
                         placeholder="City, Country"
                         value={profile.location}
                         onChange={(e) => setProfile({ ...profile, location: e.target.value })}
-                        startContent={<MapPin className="w-4 h-4 text-gray-500" />}
+                        startContent={<MapPin className="w-4 h-4 text-neutral-500" />}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                         }}
                       />
                       <Select
@@ -577,7 +579,7 @@ export function SettingsPage() {
                           setProfile({ ...profile, timezone: selected });
                         }}
                         classNames={{
-                          trigger: 'bg-[#0d0e0a] border border-gray-700 data-[hover=true]:border-gray-600',
+                          trigger: 'bg-white/[0.03] border border-white/[0.06] data-[hover=true]:border-gray-600',
                           value: 'text-white',
                         }}
                       >
@@ -590,7 +592,7 @@ export function SettingsPage() {
                   
                   {/* Social Links */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                    <label className="text-sm font-medium text-gray-300 pt-3">Social links</label>
+                    <label className="text-sm font-medium text-neutral-300 pt-3">Social links</label>
                     <div className="md:col-span-2 space-y-3">
                       <Input
                         placeholder="LinkedIn profile URL"
@@ -599,42 +601,110 @@ export function SettingsPage() {
                         startContent={<Linkedin className="w-4 h-4 text-[#0A66C2]" />}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                         }}
                       />
                       <Input
                         placeholder="GitHub profile URL"
                         value={socialLinks.github}
                         onChange={(e) => setSocialLinks({ ...socialLinks, github: e.target.value })}
-                        startContent={<Github className="w-4 h-4 text-gray-400" />}
+                        startContent={<Github className="w-4 h-4 text-neutral-400" />}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                         }}
                       />
                       <Input
                         placeholder="Twitter/X profile URL"
                         value={socialLinks.twitter}
                         onChange={(e) => setSocialLinks({ ...socialLinks, twitter: e.target.value })}
-                        startContent={<Twitter className="w-4 h-4 text-gray-400" />}
+                        startContent={<Twitter className="w-4 h-4 text-neutral-400" />}
                         classNames={{
                           input: 'text-white',
-                          inputWrapper: 'bg-[#0d0e0a] border border-gray-700 hover:border-gray-600 data-[focus=true]:border-[#9CF35B]',
+                          inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-600 data-[focus=true]:border-[#E93841]',
                         }}
                       />
                     </div>
                   </div>
                 </div>
                 
+                {/* Onboarding Information */}
+                {onboardingData?.workspace?.workspaceName && (
+                  <div className="mt-8 pt-6 border-t border-white/[0.06]">
+                    <h3 className="text-sm font-semibold text-neutral-300 mb-4 flex items-center gap-2">
+                      <Building2 className="w-4 h-4" />
+                      Business Profile
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {onboardingData.workspace?.workspaceName && (
+                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                          <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-medium">Workspace</span>
+                          <p className="text-sm text-white mt-1">{onboardingData.workspace.workspaceName}</p>
+                        </div>
+                      )}
+                      {onboardingData.workspace?.businessName && (
+                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                          <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-medium">Business</span>
+                          <p className="text-sm text-white mt-1">{onboardingData.workspace.businessName}</p>
+                        </div>
+                      )}
+                      {onboardingData.workspace?.industry && (
+                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                          <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-medium">Industry</span>
+                          <p className="text-sm text-white mt-1">{onboardingData.workspace.industry}</p>
+                        </div>
+                      )}
+                      {onboardingData.location?.country && (
+                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                          <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-medium">Location</span>
+                          <p className="text-sm text-white mt-1">
+                            {[onboardingData.location.city, onboardingData.location.state, onboardingData.location.country].filter(Boolean).join(', ')}
+                          </p>
+                        </div>
+                      )}
+                      {onboardingData.location?.primaryMarket && (
+                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                          <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-medium">Market</span>
+                          <p className="text-sm text-white mt-1 capitalize">{onboardingData.location.primaryMarket}</p>
+                        </div>
+                      )}
+                      {onboardingData.goals?.businessStage && (
+                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                          <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-medium">Stage</span>
+                          <p className="text-sm text-white mt-1 capitalize">{onboardingData.goals.businessStage}</p>
+                        </div>
+                      )}
+                      {onboardingData.goals?.primaryGoals && onboardingData.goals.primaryGoals.length > 0 && (
+                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] md:col-span-2">
+                          <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-medium">Goals</span>
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {onboardingData.goals.primaryGoals.map((goal: string) => (
+                              <span key={goal} className="text-xs px-2.5 py-1 rounded-full bg-[#E93841]/10 text-[#E93841] border border-[#E93841]/20 capitalize">
+                                {goal.replace(/-/g, ' ')}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {onboardingData.plan?.selectedPlan && (
+                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                          <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-medium">Plan</span>
+                          <p className="text-sm text-white mt-1 capitalize">{onboardingData.plan.selectedPlan} ({onboardingData.plan.billingCycle})</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {/* Save Button */}
-                <div className="flex justify-end items-center gap-4 mt-8 pt-6 border-t border-gray-800">
+                <div className="flex justify-end items-center gap-4 mt-8 pt-6 border-t border-white/[0.06]">
                   {saveSuccess && (
-                    <span className="text-sm text-[#9CF35B] flex items-center gap-1">
+                    <span className="text-sm text-green-400 flex items-center gap-1">
                       <CheckCircle className="w-4 h-4" /> Saved successfully
                     </span>
                   )}
                   <Button
-                    className="bg-[#9CF35B] text-gray-900 font-medium hover:bg-[#8ae34a] px-8"
+                    className="bg-white text-black font-medium hover:bg-neutral-200 px-8"
                     onPress={handleSaveProfile}
                     isLoading={isSaving}
                   >
@@ -661,7 +731,7 @@ export function SettingsPage() {
                     <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
                     <div>
                       <h4 className="font-medium text-gray-900 dark:text-white">Connected to Supabase</h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                      <p className="text-sm text-gray-600 dark:text-neutral-400">
                         Your data is securely synced and accessible from anywhere.
                       </p>
                     </div>
@@ -704,7 +774,7 @@ export function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="font-medium text-gray-900 dark:text-white">Email Notifications</h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                      <p className="text-sm text-gray-600 dark:text-neutral-400">
                         Receive updates via email
                       </p>
                     </div>
@@ -720,7 +790,7 @@ export function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="font-medium text-gray-900 dark:text-white">Push Notifications</h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                      <p className="text-sm text-gray-600 dark:text-neutral-400">
                         Browser push notifications
                       </p>
                     </div>
@@ -736,7 +806,7 @@ export function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="font-medium text-gray-900 dark:text-white">Report Notifications</h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                      <p className="text-sm text-gray-600 dark:text-neutral-400">
                         Notify when reports are ready
                       </p>
                     </div>
@@ -752,7 +822,7 @@ export function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="font-medium text-gray-900 dark:text-white">Automation Alerts</h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                      <p className="text-sm text-gray-600 dark:text-neutral-400">
                         Notify when automations complete
                       </p>
                     </div>
@@ -778,7 +848,7 @@ export function SettingsPage() {
                 <Key className="w-5 h-5 inline mr-2" />
                 API Configuration
               </h3>
-              <p className="text-gray-600 dark:text-gray-400 mb-6">
+              <p className="text-gray-600 dark:text-neutral-400 mb-6">
                 Configure your API keys to enable AI features and social media integration.
               </p>
 
@@ -814,19 +884,19 @@ export function SettingsPage() {
                     </h5>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
                       <div>
-                        <p className="text-gray-600 dark:text-gray-400">Advanced Text Model:</p>
+                        <p className="text-gray-600 dark:text-neutral-400">Advanced Text Model:</p>
                         <p className="font-mono text-purple-600 dark:text-purple-400">
                           {geminiService.getModelInfo().textModel}
                         </p>
                       </div>
                       <div>
-                        <p className="text-gray-600 dark:text-gray-400">Lite Model:</p>
+                        <p className="text-gray-600 dark:text-neutral-400">Lite Model:</p>
                         <p className="font-mono text-purple-600 dark:text-purple-400">
                           {geminiService.getModelInfo().liteModel}
                         </p>
                       </div>
                       <div>
-                        <p className="text-gray-600 dark:text-gray-400">Image Model:</p>
+                        <p className="text-gray-600 dark:text-neutral-400">Image Model:</p>
                         <p className="font-mono text-purple-600 dark:text-purple-400">
                           {geminiService.getModelInfo().imageModel}
                         </p>
@@ -835,7 +905,7 @@ export function SettingsPage() {
                     <div className="mt-3 flex items-center justify-between">
                       <div className="flex items-center">
                         <div className={`w-2 h-2 rounded-full mr-2 ${geminiService.getModelInfo().isConfigured ? 'bg-green-500' : 'bg-red-500'}`} />
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-neutral-500">
                           {geminiService.getModelInfo().isConfigured ? 'API Key Configured' : 'API Key Required'}
                         </p>
                       </div>
@@ -930,10 +1000,10 @@ export function SettingsPage() {
                   Data Management
                 </h3>
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+                  <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-white/[0.06] rounded-lg">
                     <div>
                       <h4 className="font-medium text-gray-900 dark:text-white">Export Data</h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                      <p className="text-sm text-gray-600 dark:text-neutral-400">
                         Download all your data in JSON format
                       </p>
                     </div>
@@ -946,10 +1016,10 @@ export function SettingsPage() {
                     </Button>
                   </div>
 
-                  <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+                  <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-white/[0.06] rounded-lg">
                     <div>
                       <h4 className="font-medium text-gray-900 dark:text-white">Clear Local Data</h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                      <p className="text-sm text-gray-600 dark:text-neutral-400">
                         Remove all locally stored data and cache
                       </p>
                     </div>
@@ -977,7 +1047,7 @@ export function SettingsPage() {
                   <Shield className="w-5 h-5 inline mr-2" />
                   Privacy & Security
                 </h3>
-                <div className="space-y-4 text-gray-600 dark:text-gray-400">
+                <div className="space-y-4 text-gray-600 dark:text-neutral-400">
                   <div>
                     <h4 className="font-medium text-gray-900 dark:text-white">Data Storage</h4>
                     <p className="text-sm">

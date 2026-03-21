@@ -19,7 +19,7 @@ const renderMarkdown = (text: string) => {
   
   let html = text
     .replace(/```([\s\S]*?)```/g, '<pre class="bg-gray-900 p-3 rounded-lg my-2 overflow-x-auto"><code>$1</code></pre>')
-    .replace(/`([^`]+)`/g, '<code class="bg-gray-700 px-1.5 py-0.5 rounded text-[#9CF35B]">$1</code>')
+    .replace(/`([^`]+)`/g, '<code class="bg-gray-700 px-1.5 py-0.5 rounded text-[#E93841]">$1</code>')
     .replace(/^### (.+)$/gm, '<h3 class="text-base font-semibold mt-4 mb-2 text-white">$1</h3>')
     .replace(/^## (.+)$/gm, '<h2 class="text-lg font-semibold mt-4 mb-2 text-white">$1</h2>')
     .replace(/^# (.+)$/gm, '<h1 class="text-xl font-bold mt-4 mb-2 text-white">$1</h1>')
@@ -441,7 +441,7 @@ export function TrigentChat() {
           Your unified AI assistant combining all agents in one place.
         </p>
         <p className="text-gray-500 text-sm mb-8">
-          Type <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-[#9CF35B] text-xs font-mono">/</kbd> to select an agent, then type your message.
+          Type <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-[#E93841] text-xs font-mono">/</kbd> to select an agent, then type your message.
         </p>
         
         {/* Agent cards */}
@@ -451,7 +451,7 @@ export function TrigentChat() {
             return (
               <div
                 key={agent.id}
-                className="flex flex-col items-center gap-2 p-4 rounded-xl border border-gray-800 bg-gray-900/50 w-36"
+                className="flex flex-col items-center gap-2 p-4 rounded-xl border border-white/[0.06] bg-gray-900/50 w-36"
               >
                 <div 
                   className="w-10 h-10 rounded-xl flex items-center justify-center"
@@ -478,7 +478,7 @@ export function TrigentChat() {
                   setSelectedAgent(suggestion.agent);
                   sendMessage(suggestion.prompt, suggestion.agent);
                 }}
-                className="flex items-center gap-3 p-3 rounded-xl border border-gray-800 bg-gray-900/50 hover:bg-gray-800 transition-all text-left group"
+                className="flex items-center gap-3 p-3 rounded-xl border border-white/[0.06] bg-gray-900/50 hover:bg-gray-800 transition-all text-left group"
               >
                 <div 
                   className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
@@ -545,14 +545,14 @@ export function TrigentChat() {
                 
                 <div className={`${
                   message.role === 'user'
-                    ? 'rounded-2xl p-4 bg-[#9CF35B] text-gray-900'
+                    ? 'rounded-2xl p-4 bg-[#E93841] text-gray-900'
                     : ''
                 }`}>
                   {message.role === 'assistant' ? (
                     <>
                       {message.metadata?.enhancedPrompt && (
-                        <div className="mb-3 p-2 bg-[#9CF35B]/10 border border-[#9CF35B]/30 rounded-lg rounded-2xl">
-                          <span className="text-xs text-[#9CF35B] font-medium">✨ Enhanced Prompt</span>
+                        <div className="mb-3 p-2 bg-[#E93841]/10 border border-[#E93841]/30 rounded-lg rounded-2xl">
+                          <span className="text-xs text-[#E93841] font-medium">✨ Enhanced Prompt</span>
                         </div>
                       )}
                       {/* Use OpenUI Renderer for dynamic, interactive UI generation */}
@@ -607,12 +607,12 @@ export function TrigentChat() {
             animate={{ width: 280, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full border-r border-gray-800 bg-[#060703] flex flex-col overflow-hidden"
+            className="h-full border-r border-white/[0.06] bg-[#060703] flex flex-col overflow-hidden"
           >
             {/* Sidebar Header */}
-            <div className="p-4 border-b border-gray-800">
+            <div className="p-4 border-b border-white/[0.06]">
               <Button
-                className="w-full bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-gray-900 font-medium"
+                className="w-full bg-gradient-to-r from-[#E93841] to-[#7dc959] text-gray-900 font-medium"
                 startContent={<Plus className="w-4 h-4" />}
                 onPress={createSession}
               >
@@ -635,7 +635,7 @@ export function TrigentChat() {
                       onClick={() => selectSession(session)}
                       className={`w-full text-left p-3 rounded-xl transition-all group cursor-pointer ${
                         activeSession?.id === session.id
-                          ? 'bg-[#9CF35B]/10 border border-[#9CF35B]/30'
+                          ? 'bg-[#E93841]/10 border border-[#E93841]/30'
                           : 'hover:bg-gray-800/50 border border-transparent'
                       }`}
                     >
@@ -673,7 +673,7 @@ export function TrigentChat() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <div className="h-14 border-b border-gray-800 flex items-center justify-between px-4">
+        <div className="h-14 border-b border-white/[0.06] flex items-center justify-between px-4">
           <div className="flex items-center gap-3">
             <Button
               isIconOnly
@@ -724,7 +724,7 @@ export function TrigentChat() {
         {messages.length === 0 && !isProcessing ? renderEmptyState() : renderMessages()}
         
         {/* Input Area */}
-        <div className="flex-shrink-0 p-4 border-t border-gray-800">
+        <div className="flex-shrink-0 p-4 border-t border-white/[0.06]">
           <div className="max-w-4xl mx-auto relative">
             {/* Agent Selection Menu (slash command) */}
             <AnimatePresence>
@@ -737,7 +737,7 @@ export function TrigentChat() {
                   transition={{ duration: 0.15 }}
                   className="absolute bottom-full mb-2 left-0 w-72 bg-gray-900 border border-gray-700 rounded-xl overflow-hidden shadow-xl z-50"
                 >
-                  <div className="p-2 border-b border-gray-800">
+                  <div className="p-2 border-b border-white/[0.06]">
                     <p className="text-xs text-gray-500 px-2">Select an agent</p>
                   </div>
                   <div className="p-1">
@@ -774,7 +774,7 @@ export function TrigentChat() {
               )}
             </AnimatePresence>
             
-            <div className="relative flex flex-col rounded-xl bg-gray-800/50 border border-gray-700 focus-within:border-[#9CF35B]/50 transition-colors">
+            <div className="relative flex flex-col rounded-xl bg-gray-800/50 border border-gray-700 focus-within:border-[#E93841]/50 transition-colors">
               {/* Input Header with Agent tag & Auto-Enhance Toggle */}
               <div className="flex items-center justify-between px-4 py-2 border-b border-gray-700/50">
                 <div className="flex items-center gap-2">
@@ -799,13 +799,13 @@ export function TrigentChat() {
                   onClick={() => setAutoEnhancePrompt(!autoEnhancePrompt)}
                   className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                     autoEnhancePrompt 
-                      ? 'bg-[#9CF35B]/20 text-[#9CF35B] border border-[#9CF35B]/30' 
+                      ? 'bg-[#E93841]/20 text-[#E93841] border border-[#E93841]/30' 
                       : 'bg-gray-700/50 text-gray-400 hover:bg-gray-700'
                   }`}
                 >
-                  <Zap className={`w-3.5 h-3.5 ${autoEnhancePrompt ? 'text-[#9CF35B]' : 'text-gray-500'}`} />
+                  <Zap className={`w-3.5 h-3.5 ${autoEnhancePrompt ? 'text-[#E93841]' : 'text-gray-500'}`} />
                   Auto-Enhance
-                  <div className={`w-8 h-4 rounded-full transition-colors relative ${autoEnhancePrompt ? 'bg-[#9CF35B]' : 'bg-gray-600'}`}>
+                  <div className={`w-8 h-4 rounded-full transition-colors relative ${autoEnhancePrompt ? 'bg-[#E93841]' : 'bg-gray-600'}`}>
                     <div className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all ${autoEnhancePrompt ? 'left-4' : 'left-0.5'}`} />
                   </div>
                 </button>
@@ -848,9 +848,9 @@ export function TrigentChat() {
                 <Button
                   isIconOnly
                   size="sm"
-                  className="bg-[#9CF35B] text-gray-900"
+                  className="bg-[#E93841] text-gray-900"
                   style={{
-                    backgroundColor: inputValue.trim() ? '#9CF35B' : '#374151',
+                    backgroundColor: inputValue.trim() ? '#E93841' : '#374151',
                     color: inputValue.trim() ? '#111827' : '#9ca3af',
                   }}
                   onPress={() => sendMessage(inputValue, selectedAgent || undefined)}

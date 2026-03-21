@@ -499,7 +499,7 @@ export function AIAgent() {
           <Bot className="w-10 h-10 text-white" />
         </div>
         <h2 className="text-2xl font-bold text-white mb-3">AI Creative Agent</h2>
-        <p className="text-gray-400 mb-8">
+        <p className="text-neutral-400 mb-8">
           Create workflows, generate social media content, and automate your creative tasks.
         </p>
         
@@ -515,7 +515,7 @@ export function AIAgent() {
                 className={`flex flex-col items-center gap-2 p-4 rounded-xl border transition-all ${
                   isActive
                     ? `border-[${mode.color}] bg-[${mode.color}]/10`
-                    : 'border-gray-700 bg-gray-900/50 hover:bg-gray-800'
+                    : 'border-gray-700 bg-white/[0.02] hover:bg-white/[0.04]'
                 }`}
                 style={isActive ? { borderColor: mode.color, backgroundColor: `${mode.color}10` } : {}}
               >
@@ -523,9 +523,9 @@ export function AIAgent() {
                   className={`w-12 h-12 rounded-xl flex items-center justify-center`}
                   style={{ backgroundColor: isActive ? mode.color : '#374151' }}
                 >
-                  <Icon className={`w-6 h-6 ${isActive ? 'text-white' : 'text-gray-400'}`} />
+                  <Icon className={`w-6 h-6 ${isActive ? 'text-white' : 'text-neutral-400'}`} />
                 </div>
-                <span className={`text-sm font-medium ${isActive ? 'text-white' : 'text-gray-400'}`}>
+                <span className={`text-sm font-medium ${isActive ? 'text-white' : 'text-neutral-400'}`}>
                   {mode.name}
                 </span>
               </button>
@@ -539,7 +539,7 @@ export function AIAgent() {
             <button
               key={index}
               onClick={() => sendMessage(action.prompt)}
-              className="flex items-center gap-3 p-4 rounded-xl border border-gray-700 bg-gray-900/50 hover:bg-gray-800 transition-all text-left"
+              className="flex items-center gap-3 p-4 rounded-xl border border-gray-700 bg-white/[0.02] hover:bg-white/[0.04] transition-all text-left"
             >
               <Sparkles className="w-5 h-5 text-[#25C6F7]" />
               <span className="text-sm text-gray-300">{action.label}</span>
@@ -569,7 +569,7 @@ export function AIAgent() {
                   <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#25C6F7] to-[#1a9fd4] flex items-center justify-center">
                     <Bot className="w-3 h-3 text-white" />
                   </div>
-                  <span className="text-xs text-gray-400">AI Agent</span>
+                  <span className="text-xs text-neutral-400">AI Agent</span>
                   {message.metadata?.mode && (
                     <span 
                       className="text-xs px-2 py-0.5 rounded-full"
@@ -586,7 +586,7 @@ export function AIAgent() {
               <div className={`rounded-2xl p-4 ${
                 message.role === 'user'
                   ? 'bg-[#25C6F7] text-white'
-                  : 'bg-gray-800 text-gray-200'
+                  : 'bg-white/[0.04] text-neutral-200'
               }`}>
                 {message.role === 'assistant' ? (
                   <>
@@ -612,7 +612,7 @@ export function AIAgent() {
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: index * 0.1 }}
-                            className="bg-gray-900 rounded-xl overflow-hidden border border-gray-700 hover:border-[#9CF35B]/50 transition-colors"
+                            className="bg-white/[0.03] rounded-xl overflow-hidden border border-white/[0.06] hover:border-white/[0.12] transition-colors"
                           >
                             {/* Image */}
                             {card.image && (
@@ -629,8 +629,8 @@ export function AIAgent() {
                             )}
                             {/* Concept Description */}
                             {card.description && (
-                              <div className="p-3 bg-gray-800/50 border-b border-gray-700">
-                                <p className="text-xs text-gray-400 italic">{card.description}</p>
+                              <div className="p-3 bg-white/[0.03] border-b border-gray-700">
+                                <p className="text-xs text-neutral-400 italic">{card.description}</p>
                               </div>
                             )}
                             {/* Caption */}
@@ -664,7 +664,7 @@ export function AIAgent() {
                   </div>
                 )}
               </div>
-              <span className="text-xs text-gray-500 mt-1 block">
+              <span className="text-xs text-neutral-500 mt-1 block">
                 {new Date(message.timestamp).toLocaleTimeString()}
               </span>
             </div>
@@ -674,7 +674,7 @@ export function AIAgent() {
       
       {isProcessing && (
         <div className="flex justify-start">
-          <div className="bg-gray-800/80 rounded-2xl p-4 min-w-[320px]">
+          <div className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm rounded-2xl p-4 min-w-[320px]">
             <AILoadingState customSequences={[
               {
                 status: 'Creating your content',
@@ -725,10 +725,10 @@ export function AIAgent() {
             animate={{ width: 280, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full border-r border-gray-800 bg-[#060703] flex flex-col overflow-hidden"
+            className="h-full border-r border-white/[0.06] bg-[#060703] flex flex-col overflow-hidden"
           >
             {/* Sidebar Header */}
-            <div className="p-4 border-b border-gray-800">
+            <div className="p-4 border-b border-white/[0.06]">
               <Button
                 className="w-full bg-gradient-to-r from-[#25C6F7] to-[#1a9fd4] text-white font-medium"
                 startContent={<Plus className="w-4 h-4" />}
@@ -742,8 +742,8 @@ export function AIAgent() {
             <ScrollShadow className="flex-1 p-2">
               {sessions.length === 0 ? (
                 <div className="text-center py-8">
-                  <MessageSquare className="w-8 h-8 mx-auto text-gray-600 mb-2" />
-                  <p className="text-sm text-gray-500">No conversations yet</p>
+                  <MessageSquare className="w-8 h-8 mx-auto text-neutral-600 mb-2" />
+                  <p className="text-sm text-neutral-500">No conversations yet</p>
                 </div>
               ) : (
                 <div className="space-y-1">
@@ -757,7 +757,7 @@ export function AIAgent() {
                         className={`w-full text-left p-3 rounded-xl transition-all group cursor-pointer ${
                           activeSession?.id === session.id
                             ? 'bg-[#25C6F7]/10 border border-[#25C6F7]/30'
-                            : 'hover:bg-gray-800/50 border border-transparent'
+                            : 'hover:bg-white/[0.03] border border-transparent'
                         }`}
                       >
                         <div className="flex items-start gap-3">
@@ -771,7 +771,7 @@ export function AIAgent() {
                             <p className="text-sm font-medium text-white truncate">
                               {session.title}
                             </p>
-                            <p className="text-xs text-gray-500">
+                            <p className="text-xs text-neutral-500">
                               {session.messages?.length || 0} messages
                             </p>
                           </div>
@@ -798,12 +798,12 @@ export function AIAgent() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <div className="h-14 border-b border-gray-800 flex items-center justify-between px-4">
+        <div className="h-14 border-b border-white/[0.06] flex items-center justify-between px-4">
           <div className="flex items-center gap-3">
             <Button
               isIconOnly
               variant="light"
-              className="text-gray-400"
+              className="text-neutral-400"
               onPress={() => setIsSidebarOpen(!isSidebarOpen)}
             >
               {isSidebarOpen ? <PanelLeftClose className="w-5 h-5" /> : <PanelLeft className="w-5 h-5" />}
@@ -823,7 +823,7 @@ export function AIAgent() {
           </div>
           
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 text-sm text-gray-400">
+            <div className="flex items-center gap-2 text-sm text-neutral-400">
               <span>Mode:</span>
               <span className="font-medium" style={{ color: MODES[activeMode].color }}>
                 {MODES[activeMode].name}
@@ -839,21 +839,21 @@ export function AIAgent() {
         {messages.length === 0 && !isProcessing ? renderEmptyState() : renderMessages()}
         
         {/* Input Area - Fixed at bottom */}
-        <div className="flex-shrink-0 p-4 border-t border-gray-800">
+        <div className="flex-shrink-0 p-4 border-t border-white/[0.06]">
           <div className="max-w-4xl mx-auto">
-            <div className="relative flex flex-col rounded-xl bg-gray-800/50 border border-gray-700 focus-within:border-[#25C6F7]/50 transition-colors">
+            <div className="relative flex flex-col rounded-xl bg-white/[0.03] border border-gray-700 focus-within:border-[#25C6F7]/50 transition-colors">
               {/* Input Header with Auto-Enhance Toggle */}
               <div className="flex items-center justify-between px-4 py-2 border-b border-gray-700/50">
-                <span className="text-xs text-gray-400">AI Assistant</span>
+                <span className="text-xs text-neutral-400">AI Assistant</span>
                 <button
                   onClick={() => setAutoEnhancePrompt(!autoEnhancePrompt)}
                   className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                     autoEnhancePrompt 
                       ? 'bg-[#9CF35B]/20 text-[#9CF35B] border border-[#9CF35B]/30' 
-                      : 'bg-gray-700/50 text-gray-400 hover:bg-gray-700'
+                      : 'bg-gray-700/50 text-neutral-400 hover:bg-gray-700'
                   }`}
                 >
-                  <Zap className={`w-3.5 h-3.5 ${autoEnhancePrompt ? 'text-[#9CF35B]' : 'text-gray-500'}`} />
+                  <Zap className={`w-3.5 h-3.5 ${autoEnhancePrompt ? 'text-[#9CF35B]' : 'text-neutral-500'}`} />
                   Auto-Enhance
                   <div className={`w-8 h-4 rounded-full transition-colors relative ${autoEnhancePrompt ? 'bg-[#9CF35B]' : 'bg-gray-600'}`}>
                     <div className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all ${autoEnhancePrompt ? 'left-4' : 'left-0.5'}`} />
@@ -868,7 +868,7 @@ export function AIAgent() {
                 placeholder={activeMode === 'workflow' 
                   ? "Describe a workflow you want to create..." 
                   : "What social media content do you need?"}
-                className="w-full px-4 py-3 bg-transparent text-white placeholder:text-gray-500 resize-none focus:outline-none min-h-[52px] max-h-[200px]"
+                className="w-full px-4 py-3 bg-transparent text-white placeholder:text-neutral-500 resize-none focus:outline-none min-h-[52px] max-h-[200px]"
                 rows={1}
                 disabled={isProcessing}
               />

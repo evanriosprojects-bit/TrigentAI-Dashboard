@@ -255,9 +255,9 @@ async function handleGenerateImages(userId: string, prompt: string) {
       );
     }
 
-    // Step 1: Enhance the prompt using gemini-2.0-flash
-    console.log('🎨 Step 1: Enhancing prompt with gemini-2.0-flash...');
-    const enhanceEndpoint = getGeminiEndpoint('gemini-2.0-flash');
+    // Step 1: Enhance the prompt using gemini-2.5-flash
+    console.log('🎨 Step 1: Enhancing prompt with gemini-2.5-flash...');
+    const enhanceEndpoint = getGeminiEndpoint('gemini-2.5-flash');
     
     const enhanceResponse = await fetch(enhanceEndpoint, {
       method: 'POST',
@@ -326,7 +326,7 @@ Return ONLY the JSON array.` }],
     const colors = ['#E93841', '#25C6F7', '#9CF35B'];
     
     // Use Vertex AI Imagen endpoint
-    const imagenEndpoint = `https://${GOOGLE_CLOUD_LOCATION}-aiplatform.googleapis.com/v1/projects/${GOOGLE_CLOUD_PROJECT}/locations/${GOOGLE_CLOUD_LOCATION}/publishers/google/models/imagen-3.0-generate-001:predict`;
+    const imagenEndpoint = `https://${GOOGLE_CLOUD_LOCATION}-aiplatform.googleapis.com/v1/projects/${GOOGLE_CLOUD_PROJECT}/locations/${GOOGLE_CLOUD_LOCATION}/publishers/google/models/imagen-3.0-generate-002:predict`;
     
     for (let i = 0; i < socialContent.length; i++) {
       const content = socialContent[i];
@@ -459,7 +459,7 @@ async function handleChat(
     });
 
     // Call Gemini API (Vertex AI or Generative Language API)
-    const endpoint = getGeminiEndpoint('gemini-2.0-flash');
+    const endpoint = getGeminiEndpoint('gemini-2.5-flash');
     
     const response = await fetch(endpoint, {
       method: 'POST',
@@ -494,7 +494,7 @@ async function handleChat(
       response: assistantText,
       metadata: {
         latency_ms: latency,
-        model: 'gemini-2.0-flash',
+        model: 'gemini-2.5-flash',
         mode: mode || 'default',
       },
     });

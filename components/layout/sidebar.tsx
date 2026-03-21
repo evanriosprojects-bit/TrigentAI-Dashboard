@@ -133,7 +133,7 @@ export function Sidebar() {
               <TrigentLogo size="sm" />
               <div className="flex flex-col">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white leading-tight">TrigentAI</h2>
-                <p className="text-[10px] text-gray-500 dark:text-gray-400">AI Dashboard</p>
+                <p className="text-[10px] text-neutral-500 dark:text-neutral-400">AI Dashboard</p>
               </div>
             </div>
             <Button
@@ -141,7 +141,7 @@ export function Sidebar() {
               variant="ghost"
               size="sm"
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 flex-shrink-0"
+              className="text-neutral-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-gray-200 flex-shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
             </Button>
@@ -156,7 +156,7 @@ export function Sidebar() {
               variant="light"
               size="sm"
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="absolute -right-3 top-1/2 -translate-y-1/2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-md hover:shadow-lg text-gray-700 dark:text-gray-300 hover:text-[#9CF35B] dark:hover:text-[#9CF35B] z-50 rounded-full w-6 h-6 min-w-6 p-0"
+              className="absolute -right-3 top-1/2 -translate-y-1/2 bg-white dark:bg-white/[0.04] border border-gray-200 dark:border-gray-700 shadow-md hover:shadow-lg text-gray-700 dark:text-gray-300 hover:text-[#E93841] dark:hover:text-[#E93841] z-50 rounded-full w-6 h-6 min-w-6 p-0"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </Button>
@@ -171,7 +171,7 @@ export function Sidebar() {
             <div key={section.title}>
               {/* Section Header */}
               {!sidebarCollapsed && (
-                <h3 className="px-3 mb-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <h3 className="px-3 mb-2 text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
                   {section.title}
                 </h3>
               )}
@@ -194,9 +194,9 @@ export function Sidebar() {
                         sidebarCollapsed ? 'min-w-[44px]' : 'justify-start',
                         isActive
                           ? sidebarCollapsed 
-                            ? 'bg-[#9CF35B]/10 text-[#9CF35B]'
-                            : 'bg-[#9CF35B]/10 text-[#9CF35B] border-r-2 border-[#9CF35B]'
-                          : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                            ? 'bg-[#E93841]/10 text-[#E93841]'
+                            : 'bg-[#E93841]/10 text-[#E93841] border-r-2 border-[#E93841]'
+                          : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.06]'
                       )}
                       variant="light"
                       startContent={!sidebarCollapsed ? <Icon className="w-5 h-5" /> : undefined}
@@ -248,7 +248,7 @@ export function Sidebar() {
                     {/* Close button */}
                     <button
                       onClick={() => setShowTrialCard(false)}
-                      className="absolute top-2 right-2 p-1 rounded-lg hover:bg-gray-700/50 text-gray-500 hover:text-gray-300 transition-colors"
+                      className="absolute top-2 right-2 p-1 rounded-lg hover:bg-white/[0.06]/50 text-neutral-500 hover:text-gray-300 transition-colors"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -283,14 +283,14 @@ export function Sidebar() {
                             ? "bg-red-500" 
                             : trialDaysLeft <= 3 
                               ? "bg-orange-500" 
-                              : "bg-[#9CF35B]",
+                              : "bg-[#E93841]",
                           track: "bg-gray-700"
                         }}
                       />
                     </div>
                     
                     {/* Description */}
-                    <p className="text-xs text-gray-400 mb-3 leading-relaxed">
+                    <p className="text-xs text-neutral-400 mb-3 leading-relaxed">
                       {isExpired 
                         ? "Upgrade now to continue using all premium features."
                         : "Select a plan and unlock unlimited premium features."
@@ -300,7 +300,7 @@ export function Sidebar() {
                     {/* CTA Button */}
                     <Button
                       size="sm"
-                      className="w-full h-8 bg-[#9CF35B] text-gray-900 font-medium text-xs hover:bg-[#8ae34a]"
+                      className="w-full h-8 bg-[#E93841] text-gray-900 font-medium text-xs hover:bg-[#8ae34a]"
                       endContent={<ArrowRight className="w-3.5 h-3.5" />}
                       onClick={() => setActiveAgent('settings')}
                     >
@@ -341,7 +341,7 @@ export function Sidebar() {
                     </div>
                     <Button
                       size="sm"
-                      className="h-6 px-2 bg-[#9CF35B] text-gray-900 font-medium text-xs hover:bg-[#8ae34a] min-w-0"
+                      className="h-6 px-2 bg-[#E93841] text-gray-900 font-medium text-xs hover:bg-[#8ae34a] min-w-0"
                       onClick={(e) => {
                         e.stopPropagation();
                         setActiveAgent('settings');
@@ -355,8 +355,8 @@ export function Sidebar() {
             )}
 
             {user?.subscription?.type === 'pro' && (
-              <div className="p-3 bg-[#9CF35B]/10 border border-[#9CF35B]/20 rounded-xl text-center">
-                <p className="text-xs font-medium text-[#9CF35B]">
+              <div className="p-3 bg-[#E93841]/10 border border-[#E93841]/20 rounded-xl text-center">
+                <p className="text-xs font-medium text-[#E93841]">
                   ✨ Pro Plan Active
                 </p>
               </div>
@@ -366,21 +366,21 @@ export function Sidebar() {
             <div className="space-y-1">
               <button
                 onClick={() => {}}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700/50 transition-colors text-sm"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06]/50 transition-colors text-sm"
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>Feedback</span>
               </button>
               <button
                 onClick={() => setActiveAgent('settings')}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700/50 transition-colors text-sm"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06]/50 transition-colors text-sm"
               >
                 <Settings className="w-4 h-4" />
                 <span>Settings</span>
               </button>
               <button
                 onClick={() => {}}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700/50 transition-colors text-sm"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06]/50 transition-colors text-sm"
               >
                 <HelpCircle className="w-4 h-4" />
                 <span>Help Center</span>

@@ -215,7 +215,7 @@ export function DashboardOverview() {
           <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
             Welcome back, {user?.name || 'User'}! 👋
           </h1>
-          <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1">
+          <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400 mt-1">
             Here's what's happening with your business today
           </p>
         </div>
@@ -235,7 +235,7 @@ export function DashboardOverview() {
           <CardBody className="p-0">
             <div className="flex items-center justify-between mb-3 sm:mb-4">
               <div>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-1">Total Revenue</p>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400 mb-1">Total Revenue</p>
                 <p className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
                   ${kpis.revenue.toLocaleString()}
                 </p>
@@ -251,32 +251,32 @@ export function DashboardOverview() {
                   +{kpis.revenueGrowth}%
                 </span>
               </div>
-              <span className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">vs last month</span>
+              <span className="text-[10px] sm:text-xs text-neutral-500 dark:text-neutral-400">vs last month</span>
             </div>
           </CardBody>
         </Card>
 
-        <Card className="p-4 sm:p-5 md:p-6 bg-gradient-to-br from-[#9CF35B]/5 to-[#9CF35B]/10 border-2 border-[#9CF35B]/20">
+        <Card className="p-4 sm:p-5 md:p-6 bg-gradient-to-br from-[#E93841]/5 to-[#E93841]/10 border-2 border-[#E93841]/20">
           <CardBody className="p-0">
             <div className="flex items-center justify-between mb-3 sm:mb-4">
               <div>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-1">Active Automations</p>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400 mb-1">Active Automations</p>
                 <p className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
                   {kpis.automations}
                 </p>
               </div>
-              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-br from-[#9CF35B] to-[#8ce049] rounded-xl flex items-center justify-center shadow-lg">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-br from-[#E93841] to-[#8ce049] rounded-xl flex items-center justify-center shadow-lg">
                 <Sparkles className="w-6 h-6 sm:w-7 sm:h-7 text-black" />
               </div>
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center">
-                <ArrowUpRight className="w-3 h-3 sm:w-4 sm:h-4 text-[#9CF35B]" />
-                <span className="text-xs sm:text-sm text-[#9CF35B] font-semibold ml-1">
+                <ArrowUpRight className="w-3 h-3 sm:w-4 sm:h-4 text-[#E93841]" />
+                <span className="text-xs sm:text-sm text-[#E93841] font-semibold ml-1">
                   +{kpis.automationsGrowth}%
                 </span>
               </div>
-              <span className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">this week</span>
+              <span className="text-[10px] sm:text-xs text-neutral-500 dark:text-neutral-400">this week</span>
             </div>
           </CardBody>
         </Card>
@@ -285,7 +285,7 @@ export function DashboardOverview() {
           <CardBody className="p-0">
             <div className="flex items-center justify-between mb-3 sm:mb-4">
               <div>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-1">Growth Rate</p>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400 mb-1">Growth Rate</p>
                 <p className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
                   {kpis.growth}%
                 </p>
@@ -301,7 +301,7 @@ export function DashboardOverview() {
                   +{kpis.growthGrowth}%
                 </span>
               </div>
-              <span className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">vs target</span>
+              <span className="text-[10px] sm:text-xs text-neutral-500 dark:text-neutral-400">vs target</span>
             </div>
           </CardBody>
         </Card>
@@ -310,7 +310,7 @@ export function DashboardOverview() {
           <CardBody className="p-0">
             <div className="flex items-center justify-between mb-3 sm:mb-4">
               <div>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-1">Efficiency Score</p>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400 mb-1">Efficiency Score</p>
                 <p className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
                   {kpis.efficiency}%
                 </p>
@@ -326,7 +326,7 @@ export function DashboardOverview() {
                   +{kpis.efficiencyGrowth}%
                 </span>
               </div>
-              <span className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">improved</span>
+              <span className="text-[10px] sm:text-xs text-neutral-500 dark:text-neutral-400">improved</span>
             </div>
           </CardBody>
         </Card>
@@ -342,10 +342,10 @@ export function DashboardOverview() {
               </div>
               <div>
                 <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{kpis.competitors}</p>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">Competitors Tracked</p>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400">Competitors Tracked</p>
               </div>
             </div>
-            <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400" />
+            <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 text-neutral-400" />
           </CardBody>
         </Card>
 
@@ -357,10 +357,10 @@ export function DashboardOverview() {
               </div>
               <div>
                 <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{kpis.swotItems}</p>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">SWOT Items</p>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400">SWOT Items</p>
               </div>
             </div>
-            <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400" />
+            <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 text-neutral-400" />
           </CardBody>
         </Card>
 
@@ -372,10 +372,10 @@ export function DashboardOverview() {
               </div>
               <div>
                 <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{kpis.newsArticles}</p>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">News Articles</p>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400">News Articles</p>
               </div>
             </div>
-            <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400" />
+            <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 text-neutral-400" />
           </CardBody>
         </Card>
       </div>
@@ -444,10 +444,10 @@ export function DashboardOverview() {
             </Card>
 
             {/* Quick Actions */}
-            <Card className="p-4 sm:p-6 bg-gradient-to-br from-[#9CF35B]/5 to-[#9CF35B]/10">
+            <Card className="p-4 sm:p-6 bg-gradient-to-br from-[#E93841]/5 to-[#E93841]/10">
               <CardBody className="p-0">
                 <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-white mb-3 sm:mb-4 flex items-center">
-                  <Zap className="w-4 h-4 sm:w-5 sm:h-5 mr-2 text-[#9CF35B]" />
+                  <Zap className="w-4 h-4 sm:w-5 sm:h-5 mr-2 text-[#E93841]" />
                   Quick Actions
                 </h3>
                 <div className="space-y-2 sm:space-y-3">
@@ -545,7 +545,7 @@ export function DashboardOverview() {
                         <span className="text-xs sm:text-sm font-medium text-gray-900 dark:text-white">
                           {agent.value}%
                         </span>
-                        <span className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">
+                        <span className="text-[10px] sm:text-xs text-neutral-500 dark:text-neutral-400">
                           {agent.tasks} tasks
                         </span>
                       </div>
@@ -599,7 +599,7 @@ export function DashboardOverview() {
               </h3>
               {isLoading ? (
                 <div className="flex items-center justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#9CF35B]"></div>
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#E93841]"></div>
                 </div>
               ) : (
                 <div className="space-y-2 sm:space-y-3">
@@ -622,7 +622,7 @@ export function DashboardOverview() {
                           <p className="text-xs sm:text-sm font-medium text-gray-900 dark:text-white truncate">
                             {activity.action}
                           </p>
-                          <p className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400 truncate">
+                          <p className="text-[10px] sm:text-xs text-neutral-500 dark:text-neutral-400 truncate">
                             {activity.agent} • {activity.time}
                           </p>
                         </div>
@@ -637,7 +637,7 @@ export function DashboardOverview() {
                       </Chip>
                     </div>
                   )) : (
-                    <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                    <div className="text-center py-8 text-neutral-500 dark:text-neutral-400">
                       <p className="text-sm">No recent activity yet</p>
                       <p className="text-xs mt-1">Start using the agents to see activity here</p>
                     </div>
@@ -657,7 +657,7 @@ export function DashboardOverview() {
               <Target className="w-6 h-6 sm:w-8 sm:h-8 text-green-600 dark:text-green-400" />
               <h4 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white">SWOT Analysis</h4>
             </div>
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-3 sm:mb-4">
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400 mb-3 sm:mb-4">
               Strategic analysis with AI-powered insights for your business
             </p>
             <Button 
@@ -679,7 +679,7 @@ export function DashboardOverview() {
               <Building2 className="w-6 h-6 sm:w-8 sm:h-8 text-red-600 dark:text-red-400" />
               <h4 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white">Competitor Tracking</h4>
             </div>
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-3 sm:mb-4">
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400 mb-3 sm:mb-4">
               Monitor competitors from local to global markets
             </p>
             <Button 
@@ -695,13 +695,13 @@ export function DashboardOverview() {
           </CardBody>
         </Card>
 
-        <Card className="p-4 sm:p-5 md:p-6 bg-gradient-to-br from-[#9CF35B]/5 to-[#9CF35B]/10 border-2 border-[#9CF35B]/20">
+        <Card className="p-4 sm:p-5 md:p-6 bg-gradient-to-br from-[#E93841]/5 to-[#E93841]/10 border-2 border-[#E93841]/20">
           <CardBody className="p-0">
             <div className="flex items-center space-x-2 sm:space-x-3 mb-2 sm:mb-3">
-              <Newspaper className="w-6 h-6 sm:w-8 sm:h-8 text-[#9CF35B]" />
+              <Newspaper className="w-6 h-6 sm:w-8 sm:h-8 text-[#E93841]" />
               <h4 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white">Industry News</h4>
             </div>
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-3 sm:mb-4">
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-neutral-400 mb-3 sm:mb-4">
               Stay updated with latest industry trends and competitor news
             </p>
             <Button 
@@ -709,7 +709,7 @@ export function DashboardOverview() {
               variant="flat"
               onClick={() => handleQuickAction('news')}
               endContent={<ArrowUpRight className="w-3 h-3 sm:w-4 sm:h-4" />}
-              className="text-xs sm:text-sm bg-[#9CF35B] text-black hover:bg-[#8ce049]"
+              className="text-xs sm:text-sm bg-[#E93841] text-black hover:bg-[#8ce049]"
             >
               Read News
             </Button>

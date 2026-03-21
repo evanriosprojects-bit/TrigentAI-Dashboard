@@ -489,13 +489,13 @@ export function ConnectionsPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-[#9CF35B]/10 border border-[#9CF35B]/20 rounded-xl flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-[#9CF35B]" />
+            <div className="w-10 h-10 bg-[#E93841]/10 border border-[#E93841]/20 rounded-xl flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-[#E93841]" />
             </div>
             <h1 className="text-2xl font-semibold text-white">Integrations</h1>
           </div>
           <Button
-            className="bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-gray-900 font-medium"
+            className="bg-gradient-to-r from-[#E93841] to-[#7dc959] text-gray-900 font-medium"
             startContent={<Sparkles className="w-4 h-4" />}
             radius="full"
           >
@@ -514,7 +514,7 @@ export function ConnectionsPage() {
               }}
               className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all ${
                 activeCategory === category
-                  ? 'bg-[#9CF35B] text-gray-900'
+                  ? 'bg-[#E93841] text-gray-900'
                   : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
               }`}
             >
@@ -534,7 +534,7 @@ export function ConnectionsPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               classNames={{
                 base: 'w-full',
-                inputWrapper: 'bg-[#0a0b08] border border-gray-700 hover:border-[#9CF35B]/50 shadow-none pl-10',
+                inputWrapper: 'bg-[#0a0b08] border border-gray-700 hover:border-[#E93841]/50 shadow-none pl-10',
                 input: 'text-sm text-white placeholder:text-gray-500',
               }}
               radius="lg"
@@ -569,8 +569,8 @@ export function ConnectionsPage() {
                         key={integration.id}
                         className={`bg-[#0a0b08] rounded-2xl p-5 border transition-all duration-200 group ${
                           isConnected 
-                            ? 'border-[#9CF35B]/50 bg-[#9CF35B]/5' 
-                            : 'border-gray-800 hover:border-gray-700'
+                            ? 'border-[#E93841]/50 bg-[#E93841]/5' 
+                            : 'border-white/[0.06] hover:border-gray-700'
                         }`}
                       >
                         {/* Header Row */}
@@ -593,14 +593,14 @@ export function ConnectionsPage() {
                           {isConnected ? (
                             <button
                               onClick={() => handleDisconnect(integration.id)}
-                              className="px-4 py-1.5 rounded-full bg-[#9CF35B]/20 text-[#9CF35B] border border-[#9CF35B]/30 text-sm font-medium"
+                              className="px-4 py-1.5 rounded-full bg-[#E93841]/20 text-[#E93841] border border-[#E93841]/30 text-sm font-medium"
                             >
                               Connected
                             </button>
                           ) : (
                             <button
                               onClick={() => handleConnect(integration)}
-                              className="px-4 py-1.5 rounded-full bg-[#9CF35B] text-gray-900 text-sm font-medium hover:opacity-90 transition-opacity"
+                              className="px-4 py-1.5 rounded-full bg-[#E93841] text-gray-900 text-sm font-medium hover:opacity-90 transition-opacity"
                             >
                               Connect
                             </button>
@@ -657,8 +657,8 @@ export function ConnectionsPage() {
                     key={integration.id}
                     className={`bg-[#0a0b08] rounded-2xl p-5 border transition-all duration-200 group ${
                       isConnected 
-                        ? 'border-[#9CF35B]/50 bg-[#9CF35B]/5' 
-                        : 'border-gray-800 hover:border-gray-700'
+                        ? 'border-[#E93841]/50 bg-[#E93841]/5' 
+                        : 'border-white/[0.06] hover:border-gray-700'
                     }`}
                   >
                     {/* Header Row */}
@@ -682,7 +682,7 @@ export function ConnectionsPage() {
                   {isConnected ? (
                     <button
                       onClick={() => handleDisconnect(integration.id)}
-                      className="w-8 h-8 rounded-full bg-[#9CF35B]/20 flex items-center justify-center text-[#9CF35B] hover:bg-red-900/30 hover:text-red-400 transition-colors"
+                      className="w-8 h-8 rounded-full bg-[#E93841]/20 flex items-center justify-center text-[#E93841] hover:bg-red-900/30 hover:text-red-400 transition-colors"
                       title="Disconnect"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -692,7 +692,7 @@ export function ConnectionsPage() {
                   ) : (
                     <button
                       onClick={() => handleConnect(integration)}
-                      className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-gray-400 hover:bg-[#9CF35B]/20 hover:text-[#9CF35B] transition-colors"
+                      className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-gray-400 hover:bg-[#E93841]/20 hover:text-[#E93841] transition-colors"
                       title="Connect"
                     >
                       <Plus className="w-4 h-4" />
@@ -708,7 +708,7 @@ export function ConnectionsPage() {
                   {integration.isNew && (
                     <Chip
                       size="sm"
-                      className="bg-[#9CF35B]/20 text-[#9CF35B] text-[10px] h-5"
+                      className="bg-[#E93841]/20 text-[#E93841] text-[10px] h-5"
                     >
                       NEW
                     </Chip>
@@ -744,10 +744,10 @@ export function ConnectionsPage() {
 
       {/* Connection Modal */}
       <Modal isOpen={isOpen} onOpenChange={onOpenChange} size="lg">
-        <ModalContent className="bg-[#0a0b08] border border-gray-800">
+        <ModalContent className="bg-[#0a0b08] border border-white/[0.06]">
           {(onClose) => (
             <>
-              <ModalHeader className="flex flex-col gap-1 border-b border-gray-800">
+              <ModalHeader className="flex flex-col gap-1 border-b border-white/[0.06]">
                 <div className="flex items-center gap-3">
                   {selectedIntegration && (
                     <div className="w-12 h-12 rounded-xl bg-gray-800 flex items-center justify-center overflow-hidden">
@@ -789,7 +789,7 @@ export function ConnectionsPage() {
                             })
                           }
                           classNames={{
-                            inputWrapper: 'bg-gray-800 border border-gray-700 hover:border-[#9CF35B]/50',
+                            inputWrapper: 'bg-gray-800 border border-gray-700 hover:border-[#E93841]/50',
                             input: 'text-white placeholder:text-gray-500',
                           }}
                         />
@@ -797,12 +797,12 @@ export function ConnectionsPage() {
                     ))}
                 </div>
               </ModalBody>
-              <ModalFooter className="border-t border-gray-800">
+              <ModalFooter className="border-t border-white/[0.06]">
                 <Button variant="light" onPress={onClose} className="text-gray-400 hover:text-white">
                   Cancel
                 </Button>
                 <Button
-                  className="bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-gray-900 font-medium"
+                  className="bg-gradient-to-r from-[#E93841] to-[#7dc959] text-gray-900 font-medium"
                   onPress={handleSaveConnection}
                   isLoading={isConnecting}
                   isDisabled={
