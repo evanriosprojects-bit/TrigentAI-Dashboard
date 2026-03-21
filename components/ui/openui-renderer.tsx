@@ -395,8 +395,8 @@ export function OpenUIRenderer({ content, visualization, metadata }: OpenUIRende
 
   return (
     <div className="space-y-4">
-      {/* Source badge */}
-      {metadata?.source && (
+      {/* Source badge - only show for Google service sources, not internal routing */}
+      {metadata?.source && !['cloud_run', 'direct_api', 'gemini'].includes(metadata.source.toLowerCase()) && (
         <div className="flex items-center gap-2 text-xs text-neutral-500">
           {getSourceIcon(metadata.source)}
           <span className="uppercase tracking-wider font-medium">

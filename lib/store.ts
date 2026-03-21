@@ -172,13 +172,34 @@ export const useAuthStore = create<AuthState>()(
   )
 );
 
+// Valid route IDs for URL routing
+const VALID_ROUTES = [
+  'dashboard', 'trigent', 'bi-agent', 'ai-agent', 'gx-agent',
+  'forge', 'swot', 'competitive', 'news', 'settings', 'connections',
+];
+
+// Map route paths to agent IDs
+function routeFromPath(pathname: string): string {
+  const cleanPath = pathname.replace(/^\/+|\/$/, '').toLowerCase();
+  if (!cleanPath || cleanPath === '') return 'dashboard';
+  if (VALID_ROUTES.includes(cleanPath)) return cleanPath;
+  return 'dashboard';
+}
+
+// Map agent IDs to URL paths
+function pathFromRoute(agent: string): string {
+  if (agent === 'dashboard') return '/';
+  return `/${agent}`;
+}
+
 export interface AppState {
   sidebarCollapsed: boolean;
   activeAgent: string;
   notifications: any[];
   theme: 'light' | 'dark' | 'system';
   setSidebarCollapsed: (collapsed: boolean) => void;
-  setActiveAgent: (agent: string) => void;
+  setActiveAgent: (agent: string, pushState?: boolean) => void;
+  syncFromUrl: () => void;
   addNotification: (notification: any) => void;
   removeNotification: (id: string) => void;
   setTheme: (theme: 'light' | 'dark' | 'system') => void;
@@ -193,8 +214,22 @@ export const useAppStore = create<AppState>()(
       theme: 'dark',
       setSidebarCollapsed: (collapsed: boolean) =>
         set({ sidebarCollapsed: collapsed }),
-      setActiveAgent: (agent: string) =>
-        set({ activeAgent: agent }),
+      setActiveAgent: (agent: string, pushState: boolean = true) => {
+        set({ activeAgent: agent });
+        // Update URL bar without full page reload
+        if (typeof window !== 'undefined' && pushState) {
+          const newPath = pathFromRoute(agent);
+          if (window.location.pathname !== newPath) {
+            window.history.pushState({ agent }, '', newPath);
+          }
+        }
+      },
+      syncFromUrl: () => {
+        if (typeof window !== 'undefined') {
+          const agent = routeFromPath(window.location.pathname);
+          set({ activeAgent: agent });
+        }
+      },
       addNotification: (notification: any) =>
         set({ notifications: [...get().notifications, notification] }),
       removeNotification: (id: string) =>
@@ -206,6 +241,12 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'trigent-app',
+      // Don't persist activeAgent to localStorage — URL is source of truth
+      partialize: (state) => ({
+        sidebarCollapsed: state.sidebarCollapsed,
+        theme: state.theme,
+        notifications: state.notifications,
+      }),
     }
   )
 );

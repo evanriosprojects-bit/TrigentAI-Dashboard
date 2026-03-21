@@ -17,10 +17,29 @@ import { ForgeBuilder } from '@/components/builder';
 import { TrigentChat } from '@/components/trigent/trigent-chat';
 
 export function DashboardLayout() {
-  const { activeAgent, sidebarCollapsed, setSidebarCollapsed } = useAppStore();
+  const { activeAgent, sidebarCollapsed, setSidebarCollapsed, setActiveAgent, syncFromUrl } = useAppStore();
   const [isMobile, setIsMobile] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [previousSidebarState, setPreviousSidebarState] = useState(false);
+
+  // Sync active agent from URL on mount
+  useEffect(() => {
+    syncFromUrl();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Listen for browser back/forward buttons
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      if (event.state?.agent) {
+        setActiveAgent(event.state.agent, false);
+      } else {
+        syncFromUrl();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [setActiveAgent, syncFromUrl]);
 
   useEffect(() => {
     const checkMobile = () => {

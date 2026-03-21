@@ -18,10 +18,10 @@ import {
   Sparkles,
   Briefcase,
   LayoutDashboard,
-  Brain,
-  Rocket,
-  Shield,
-  Trophy,
+  BrainCircuit,
+  Zap,
+  Crosshair,
+  Swords,
   Rss,
   AlertTriangle,
   X,
@@ -29,7 +29,7 @@ import {
   HelpCircle,
   ChevronDown,
   ArrowRight,
-  Zap,
+  ChartNoAxesCombined,
 } from 'lucide-react';
 import { ForgeIcon } from '@/components/builder/forge-icon';
 import { useAppStore, useAuthStore } from '@/lib/store';
@@ -61,9 +61,9 @@ const sidebarSections = [
     title: 'Trigent AI Agents',
     items: [
       { id: 'trigent', label: 'Trigent', icon: TrigentIcon },
-      { id: 'bi-agent', label: 'BI Agent', icon: BarChart3 },
-      { id: 'ai-agent', label: 'AI Agent', icon: Brain },
-      { id: 'gx-agent', label: 'GX Agent', icon: Rocket }
+      { id: 'bi-agent', label: 'BI Agent', icon: ChartNoAxesCombined },
+      { id: 'ai-agent', label: 'AI Agent', icon: BrainCircuit },
+      { id: 'gx-agent', label: 'GX Agent', icon: Zap }
     ]
   },
   {
@@ -75,8 +75,8 @@ const sidebarSections = [
   {
     title: 'Business Intelligence',
     items: [
-      { id: 'swot', label: 'SWOT Analysis', icon: Shield },
-      { id: 'competitive', label: 'Competitive Analysis', icon: Trophy },
+      { id: 'swot', label: 'SWOT Analysis', icon: Crosshair },
+      { id: 'competitive', label: 'Competitive Analysis', icon: Swords },
       { id: 'news', label: 'News Feed', icon: Rss }
     ]
   },

@@ -367,19 +367,8 @@ export function BIAgent() {
     setUploadedFiles(prev => prev.filter(f => f.id !== fileId));
   };
 
-  // Clear all files from Supabase and local state
-  const clearAllFiles = async () => {
-    if (!user?.id) return;
-
-    const deletePromises = uploadedFiles
-      .filter(f => f.dbId)
-      .map(f =>
-        fetch(`/api/files?fileId=${f.dbId}&userId=${user.id}`, {
-          method: 'DELETE',
-        }).catch(err => console.error('Error deleting file:', err))
-      );
-
-    await Promise.all(deletePromises);
+  // Detach all files from current chat context (does NOT delete from storage)
+  const clearAllFiles = () => {
     setUploadedFiles([]);
   };
 
@@ -943,31 +932,32 @@ export function BIAgent() {
         {messages.length === 0 && !isProcessing ? renderEmptyState() : renderMessages()}
 
         {/* Input Area */}
-        <div className="flex-shrink-0 p-4 border-t border-gray-800">
+        <div className="flex-shrink-0 px-4 pb-4 pt-3">
           <div className="max-w-4xl mx-auto">
-            <div className="relative flex flex-col rounded-xl bg-gray-800/50 border border-gray-700 focus-within:border-[#E93841]/50 transition-colors">
+            <div className="relative flex flex-col rounded-2xl bg-[#111214] border border-white/[0.08] focus-within:border-[#E93841]/40 focus-within:shadow-[0_0_0_1px_rgba(233,56,65,0.15)] transition-all duration-200">
               {/* Uploaded files indicator in input */}
               {uploadedFiles.length > 0 && (
-                <div className="flex items-center gap-2 px-4 py-2 border-b border-gray-700/50">
-                  <FileText className="w-4 h-4 text-[#E93841]" />
-                  <span className="text-xs text-gray-400">
-                    Analyzing {uploadedFiles.length} file{uploadedFiles.length > 1 ? 's' : ''}
+                <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/[0.06]">
+                  <FileText className="w-3.5 h-3.5 text-[#E93841]" />
+                  <span className="text-xs text-neutral-400 font-medium">
+                    {uploadedFiles.length} file{uploadedFiles.length > 1 ? 's' : ''} attached
                   </span>
                   <div className="flex-1" />
                   <button
                     onClick={clearAllFiles}
-                    className="text-xs text-gray-500 hover:text-gray-300"
+                    className="flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-300 transition-colors"
                   >
-                    Clear files
+                    <X className="w-3 h-3" />
+                    Detach
                   </button>
                 </div>
               )}
 
               {/* Upload progress indicator */}
               {isUploading && (
-                <div className="flex items-center gap-2 px-4 py-2 border-b border-gray-700/50">
-                  <Loader2 className="w-4 h-4 text-[#E93841] animate-spin" />
-                  <span className="text-xs text-gray-400">Uploading file...</span>
+                <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/[0.06]">
+                  <Loader2 className="w-3.5 h-3.5 text-[#E93841] animate-spin" />
+                  <span className="text-xs text-neutral-400">Uploading file...</span>
                 </div>
               )}
 
@@ -977,29 +967,34 @@ export function BIAgent() {
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Ask questions about your data..."
-                className="w-full px-4 py-3 bg-transparent text-white placeholder:text-gray-500 resize-none focus:outline-none min-h-[52px] max-h-[200px]"
+                className="w-full px-4 py-3.5 bg-transparent text-white placeholder:text-neutral-500 resize-none focus:outline-none min-h-[52px] max-h-[200px] text-[15px] leading-relaxed"
                 rows={1}
                 disabled={isProcessing}
               />
 
-              <div className="flex items-center justify-between px-3 pb-3">
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="light"
-                  className="text-gray-400 hover:text-white"
-                  onPress={openFilePicker}
-                >
-                  <Upload className="w-4 h-4" />
-                </Button>
+              <div className="flex items-center justify-between px-3 pb-2.5">
+                <div className="flex items-center gap-1">
+                  <Tooltip content="Upload file">
+                    <Button
+                      isIconOnly
+                      size="sm"
+                      variant="light"
+                      className="text-neutral-500 hover:text-neutral-300 w-8 h-8"
+                      onPress={openFilePicker}
+                    >
+                      <Upload className="w-4 h-4" />
+                    </Button>
+                  </Tooltip>
+                </div>
 
                 <Button
                   isIconOnly
                   size="sm"
-                  style={{
-                    backgroundColor: inputValue.trim() ? '#E93841' : '#374151',
-                    color: inputValue.trim() ? '#fff' : '#9ca3af',
-                  }}
+                  className={`w-8 h-8 rounded-lg transition-all duration-200 ${
+                    inputValue.trim() 
+                      ? 'bg-[#E93841] text-white shadow-md shadow-[#E93841]/20 hover:bg-[#d42f38]' 
+                      : 'bg-white/[0.06] text-neutral-500'
+                  }`}
                   onPress={() => sendMessage(inputValue)}
                   isDisabled={!inputValue.trim() || isProcessing}
                   isLoading={isProcessing}
@@ -1008,6 +1003,7 @@ export function BIAgent() {
                 </Button>
               </div>
             </div>
+            <p className="text-[11px] text-neutral-600 text-center mt-2">TrigentAI can make mistakes. Verify important data.</p>
           </div>
         </div>
       </div>

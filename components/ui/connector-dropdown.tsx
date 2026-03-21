@@ -127,7 +127,7 @@ export function ConnectorDropdown({ agentType = 'bi', onConnectionChange }: Conn
       const supabase = getSupabaseClient() as any;
       const { data, error } = await supabase
         .from('user_integrations')
-        .select('integration_type, status, updated_at')
+        .select('integration_type, status, updated_at, token_expiry')
         .eq('user_id', user.id)
         .in('integration_type', GOOGLE_CONNECTORS.map(c => c.id));
 
@@ -137,13 +137,24 @@ export function ConnectorDropdown({ agentType = 'bi', onConnectionChange }: Conn
         return;
       }
 
-      const rows = (data || []) as Array<{ integration_type: string; status: string; updated_at: string }>;
+      const rows = (data || []) as Array<{ integration_type: string; status: string; updated_at: string; token_expiry?: string }>;
+      const now = new Date();
       const status: ConnectionStatus = {};
+
       GOOGLE_CONNECTORS.forEach(connector => {
         const integration = rows.find(d => d.integration_type === connector.id);
+
+        // Check if token has expired
+        let isExpired = false;
+        if (integration?.token_expiry) {
+          const expiryDate = new Date(integration.token_expiry);
+          isExpired = expiryDate <= now;
+        }
+
         status[connector.id] = {
-          connected: integration?.status === 'connected',
+          connected: integration?.status === 'connected' && !isExpired,
           lastSync: integration?.updated_at,
+          ...(isExpired ? { error: 'Token expired — reconnect to refresh' } : {}),
         };
       });
 

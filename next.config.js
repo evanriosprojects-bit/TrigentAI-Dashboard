@@ -6,6 +6,15 @@ const nextConfig = {
       bodySizeLimit: '50mb',
     },
   },
+  // Rewrite client-side routes to root page (SPA routing)
+  async rewrites() {
+    return [
+      {
+        source: '/:path(dashboard|trigent|bi-agent|ai-agent|gx-agent|forge|swot|competitive|news|settings|connections)',
+        destination: '/',
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

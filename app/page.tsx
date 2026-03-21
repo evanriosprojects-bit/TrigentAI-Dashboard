@@ -19,14 +19,10 @@ export default function Home() {
   const { isOnboardingComplete, currentStep, completeOnboarding, setStep } = useOnboardingStore();
   const { loading: authLoading, user } = useSupabaseAuth();
   const [isReady, setIsReady] = useState(false);
-  const initRef = useRef(false);
+  const hasCheckedOnboarding = useRef(false);
 
-  // Single initialization effect with timeout safety
+  // Single consolidated initialization effect
   useEffect(() => {
-    // Prevent double initialization
-    if (initRef.current) return;
-    initRef.current = true;
-
     let isMounted = true;
 
     // Force ready state after timeout (prevents infinite loading)
@@ -37,52 +33,50 @@ export default function Home() {
       }
     }, MAX_LOADING_TIME);
 
+    // Wait for auth to finish loading
+    if (authLoading) {
+      return () => {
+        isMounted = false;
+        clearTimeout(forceReadyTimeout);
+      };
+    }
+
     const initialize = async () => {
-      // Wait for auth to finish loading (but not forever)
-      if (authLoading) {
-        // Auth still loading, timeout will handle it
-        return;
-      }
-
-      // If user is authenticated, check onboarding status from Supabase
+      // If user is authenticated, check onboarding status
       if (user && isAuthenticated) {
-        try {
-          // If local store already says onboarding is complete, trust it
-          // This prevents race conditions where Supabase hasn't updated yet
-          if (isOnboardingComplete || currentStep === 'completed') {
-            console.log('✅ User has completed onboarding (from local store)');
-            // Still verify with Supabase in background to stay in sync
-            DatabaseService.getUser(user.id).then(profile => {
-              if (profile && !profile.onboarding_completed) {
-                // Local says complete but Supabase doesn't - fix Supabase
-                console.log('ℹ️ Syncing onboarding status to Supabase...');
-                DatabaseService.completeOnboarding(user.id);
-              }
-            }).catch(() => {});
+        // Only check Supabase once per session to avoid loops
+        if (!hasCheckedOnboarding.current) {
+          hasCheckedOnboarding.current = true;
 
-            if (isMounted) {
+          try {
+            // If local store already says onboarding is complete, trust it
+            // but still verify with Supabase in background
+            if (isOnboardingComplete || currentStep === 'completed') {
+              console.log('✅ User has completed onboarding (from local store)');
+              // Ensure local store is fully marked
               completeOnboarding();
               setStep('completed');
-            }
-          } else {
-            // Local store doesn't think onboarding is complete - check Supabase
-            const userProfile = await DatabaseService.getUser(user.id);
+              // Sync to Supabase in background (fire-and-forget)
+              DatabaseService.completeOnboarding(user.id).catch(() => {});
+            } else {
+              // Local store doesn't think onboarding is complete — check Supabase 
+              const userProfile = await DatabaseService.getUser(user.id);
 
-            if (isMounted) {
-              if (userProfile?.onboarding_completed === true) {
-                console.log('✅ User has completed onboarding (from Supabase)');
-                completeOnboarding();
-                setStep('completed');
-              } else {
-                console.log('ℹ️ User has NOT completed onboarding');
-                // Only reset if user hasn't started onboarding at all
-                // Don't reset mid-flow steps (e.g., profile, workspace, etc.)
+              if (isMounted) {
+                if (userProfile?.onboarding_completed === true) {
+                  console.log('✅ User has completed onboarding (from Supabase)');
+                  completeOnboarding();
+                  setStep('completed');
+                } else {
+                  console.log('ℹ️ User has NOT completed onboarding');
+                  // Don't reset — let them continue from wherever they left off
+                }
               }
             }
+          } catch (error) {
+            console.error('Error checking onboarding status:', error);
+            // On error, trust local store state — don't reset
           }
-        } catch (error) {
-          console.error('Error checking onboarding status:', error);
-          // On error, trust local store state - don't reset
         }
       }
 
@@ -97,31 +91,7 @@ export default function Home() {
       isMounted = false;
       clearTimeout(forceReadyTimeout);
     };
-  }, [authLoading, user?.id, isAuthenticated]);
-
-  // Re-run initialization if auth loading state changes while init is pending
-  useEffect(() => {
-    if (!authLoading && !isReady && initRef.current) {
-      // Auth just finished — re-trigger initialization logic inline
-      const run = async () => {
-        if (user && isAuthenticated) {
-          try {
-            if (isOnboardingComplete) {
-              DatabaseService.completeOnboarding(user.id).catch(() => {});
-            } else {
-              const userProfile = await DatabaseService.getUser(user.id);
-              if (userProfile?.onboarding_completed === true) {
-                completeOnboarding();
-                setStep('completed');
-              }
-            }
-          } catch (_) { /* ignore */ }
-        }
-        setIsReady(true);
-      };
-      run();
-    }
-  }, [authLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [authLoading, user?.id, isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Loading state - show for maximum 1.5 seconds
   if (!isReady) {
