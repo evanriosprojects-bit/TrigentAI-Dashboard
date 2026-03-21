@@ -72,12 +72,12 @@ export function GoalsStep() {
         <motion.div
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
-          className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-[#9CF35B] to-[#7dc959] mb-4"
+          className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-[#E93841] to-[#c72d35] mb-4"
         >
           <Target className="w-8 h-8 text-black" />
         </motion.div>
         <h2 className="text-3xl font-bold text-white">Business Goals</h2>
-        <p className="text-gray-400">
+        <p className="text-neutral-400">
           Help us personalize your experience and AI recommendations.
         </p>
       </div>
@@ -85,10 +85,10 @@ export function GoalsStep() {
       {/* Goals Selection */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <label className="text-sm font-medium text-gray-300">
-            Primary Goals * <span className="text-gray-500">(select up to 3)</span>
+          <label className="text-sm font-medium text-neutral-300">
+            Primary Goals * <span className="text-neutral-500">(select up to 3)</span>
           </label>
-          <span className="text-sm text-gray-500">
+          <span className="text-sm text-neutral-500">
             {goals?.primaryGoals?.length || 0}/3 selected
           </span>
         </div>
@@ -104,8 +104,8 @@ export function GoalsStep() {
               transition={{ delay: index * 0.1 }}
               className={`p-5 rounded-xl border text-left transition-all relative overflow-hidden ${
                 isGoalSelected(goal.id)
-                  ? 'bg-[#9CF35B]/10 border-[#9CF35B]/40 text-white'
-                  : 'bg-gray-900/50 border-gray-800 text-gray-400 hover:border-gray-700 hover:bg-gray-900/70'
+                  ? 'bg-[#E93841]/10 border-[#E93841]/40 text-white'
+                  : 'bg-white/[0.03] border-white/[0.06] text-neutral-400 hover:border-gray-700 hover:bg-white/[0.05]'
               }`}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
@@ -115,7 +115,7 @@ export function GoalsStep() {
                 <motion.div
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
-                  className="absolute top-3 right-3 w-6 h-6 rounded-full bg-[#9CF35B] flex items-center justify-center"
+                  className="absolute top-3 right-3 w-6 h-6 rounded-full bg-[#E93841] flex items-center justify-center"
                 >
                   <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
@@ -123,11 +123,11 @@ export function GoalsStep() {
                 </motion.div>
               )}
               
-              <span className={`mb-3 block ${isGoalSelected(goal.id) ? 'text-[#9CF35B]' : 'text-gray-500'}`}>
+              <span className={`mb-3 block ${isGoalSelected(goal.id) ? 'text-[#E93841]' : 'text-neutral-500'}`}>
                 {goal.icon}
               </span>
               <span className="font-semibold block text-lg mb-1">{goal.label}</span>
-              <span className="text-sm text-gray-500 block">{goal.description}</span>
+              <span className="text-sm text-neutral-500 block">{goal.description}</span>
             </motion.button>
           ))}
         </div>
@@ -135,7 +135,7 @@ export function GoalsStep() {
 
       {/* Business Stage */}
       <div className="space-y-4">
-        <label className="text-sm font-medium text-gray-300 flex items-center gap-2">
+        <label className="text-sm font-medium text-neutral-300 flex items-center gap-2">
           <Rocket className="w-4 h-4" />
           Current Stage *
         </label>
@@ -147,17 +147,17 @@ export function GoalsStep() {
               onClick={() => setGoals({ businessStage: stage.id })}
               className={`p-4 rounded-xl border text-center transition-all ${
                 goals?.businessStage === stage.id
-                  ? 'bg-[#9CF35B]/10 border-[#9CF35B]/40 text-white'
-                  : 'bg-gray-900/50 border-gray-800 text-gray-400 hover:border-gray-700 hover:bg-gray-900/70'
+                  ? 'bg-[#E93841]/10 border-[#E93841]/40 text-white'
+                  : 'bg-white/[0.03] border-white/[0.06] text-neutral-400 hover:border-gray-700 hover:bg-white/[0.05]'
               }`}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
             >
-              <span className={`mb-2 block ${goals?.businessStage === stage.id ? 'text-[#9CF35B]' : 'text-gray-500'}`}>
+              <span className={`mb-2 block ${goals?.businessStage === stage.id ? 'text-[#E93841]' : 'text-neutral-500'}`}>
                 {stage.icon}
               </span>
               <span className="font-medium block mb-1 text-sm">{stage.label}</span>
-              <span className="text-xs text-gray-500 block">{stage.description}</span>
+              <span className="text-xs text-neutral-500 block">{stage.description}</span>
             </motion.button>
           ))}
         </div>
@@ -165,8 +165,8 @@ export function GoalsStep() {
 
       {/* Additional Context */}
       <div className="space-y-2">
-        <label className="text-sm font-medium text-gray-300">
-          Tell us more <span className="text-gray-500">(optional)</span>
+        <label className="text-sm font-medium text-neutral-300">
+          Tell us more <span className="text-neutral-500">(optional)</span>
         </label>
         <Textarea
           placeholder="Any specific challenges or goals you'd like AI help with?"
@@ -174,8 +174,8 @@ export function GoalsStep() {
           onChange={(e) => setGoals({ additionalContext: e.target.value })}
           minRows={3}
           classNames={{
-            input: 'bg-transparent text-white placeholder:text-gray-500',
-            inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-[#9CF35B]/50 focus-within:border-[#9CF35B] transition-colors shadow-none'
+            input: 'bg-transparent text-white placeholder:text-neutral-500',
+            inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-[#E93841]/50 focus-within:border-[#E93841] transition-colors shadow-none'
           }}
         />
       </div>
@@ -187,7 +187,7 @@ export function GoalsStep() {
         variant="light"
         onClick={prevStep}
         startContent={<ArrowLeft className="w-4 h-4" />}
-        className="text-gray-400 hover:text-white"
+        className="text-neutral-400 hover:text-white"
       >
         Back
       </Button>
@@ -198,8 +198,8 @@ export function GoalsStep() {
         endContent={<ArrowRight className="w-4 h-4" />}
         className={`font-semibold px-8 ${
           canProceed()
-            ? 'bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-black'
-            : 'bg-gray-800 text-gray-500'
+            ? 'bg-white text-black'
+            : 'bg-gray-800 text-neutral-500'
         }`}
       >
         Continue

@@ -106,7 +106,7 @@ export function IntegrationsStep() {
             <Link2 className="w-8 h-8 text-white" />
           </motion.div>
           <h2 className="text-3xl font-bold text-white">What tools do you use?</h2>
-          <p className="text-gray-400">
+          <p className="text-neutral-400">
             Select the tools you work with. We'll personalize your experience and show relevant integrations.
           </p>
         </div>
@@ -117,10 +117,10 @@ export function IntegrationsStep() {
             placeholder="Search tools..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            startContent={<Search className="w-4 h-4 text-gray-400" />}
+            startContent={<Search className="w-4 h-4 text-neutral-400" />}
             classNames={{
-              input: 'bg-transparent text-white placeholder:text-gray-500',
-              inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-gray-700 focus-within:border-[#A855F7] transition-colors shadow-none'
+              input: 'bg-transparent text-white placeholder:text-neutral-500',
+              inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-700 focus-within:border-[#A855F7] transition-colors shadow-none'
             }}
             size="lg"
           />
@@ -133,7 +133,7 @@ export function IntegrationsStep() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="flex items-center gap-2 text-[#9CF35B] text-sm font-medium"
+              className="flex items-center gap-2 text-[#E93841] text-sm font-medium"
             >
               <Check className="w-4 h-4" />
               <span>{selectedTools.length} tool{selectedTools.length > 1 ? 's' : ''} selected</span>
@@ -145,7 +145,7 @@ export function IntegrationsStep() {
         <div className="space-y-6 max-h-[50vh] overflow-y-auto custom-scrollbar pr-2">
           {Object.entries(filteredCategories).map(([category, tools]) => (
             <div key={category} className="space-y-3">
-              <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <h3 className="text-xs font-medium text-neutral-500 uppercase tracking-wider">
                 {category}
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -159,7 +159,7 @@ export function IntegrationsStep() {
                       className={`relative p-4 rounded-xl border transition-all text-left ${
                         isSelected
                           ? 'bg-[#A855F7]/10 border-[#A855F7]/40'
-                          : 'bg-gray-900/50 border-gray-800 hover:border-gray-700'
+                          : 'bg-white/[0.03] border-white/[0.06] hover:border-gray-700'
                       }`}
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
@@ -194,10 +194,10 @@ export function IntegrationsStep() {
                       </div>
 
                       {/* Name */}
-                      <h4 className={`font-medium text-sm ${isSelected ? 'text-white' : 'text-gray-300'}`}>
+                      <h4 className={`font-medium text-sm ${isSelected ? 'text-white' : 'text-neutral-300'}`}>
                         {tool.name}
                       </h4>
-                      <p className="text-xs text-gray-500 mt-0.5">{tool.description}</p>
+                      <p className="text-xs text-neutral-500 mt-0.5">{tool.description}</p>
                     </motion.button>
                   );
                 })}
@@ -215,7 +215,7 @@ export function IntegrationsStep() {
         >
           <Sparkles className="w-5 h-5 text-[#A855F7] flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm text-gray-300">
+            <p className="text-sm text-neutral-300">
               <span className="font-medium text-white">Pro tip:</span> You can connect these tools later from the Connections page to sync data and enable automations.
             </p>
           </div>
@@ -228,7 +228,7 @@ export function IntegrationsStep() {
           variant="light"
           onClick={prevStep}
           startContent={<ArrowLeft className="w-4 h-4" />}
-          className="text-gray-400 hover:text-white"
+          className="text-neutral-400 hover:text-white"
         >
           Back
         </Button>
@@ -237,7 +237,7 @@ export function IntegrationsStep() {
           <Button
             variant="light"
             onClick={handleContinue}
-            className="text-gray-400 hover:text-white"
+            className="text-neutral-400 hover:text-white"
           >
             Skip for now
           </Button>

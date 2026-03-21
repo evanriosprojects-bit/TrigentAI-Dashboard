@@ -250,9 +250,9 @@ export function IntegrationsStep() {
           <Link2 className="w-8 h-8 text-white" />
         </motion.div>
         <h2 className="text-3xl font-bold text-white">Connect Your Tools</h2>
-        <p className="text-gray-400">
+        <p className="text-neutral-400">
           Integrate with your favorite apps to supercharge your workflow.
-          <span className="text-gray-500 block text-sm mt-1">
+          <span className="text-neutral-500 block text-sm mt-1">
             Click "Connect" to authorize access via secure OAuth.
           </span>
         </p>
@@ -278,10 +278,10 @@ export function IntegrationsStep() {
           placeholder="Search integrations..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          startContent={<Search className="w-4 h-4 text-gray-400" />}
+          startContent={<Search className="w-4 h-4 text-neutral-400" />}
           classNames={{
-            input: 'bg-transparent text-white placeholder:text-gray-500',
-            inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-gray-700 focus-within:border-[#A855F7] transition-colors shadow-none'
+            input: 'bg-transparent text-white placeholder:text-neutral-500',
+            inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-700 focus-within:border-[#A855F7] transition-colors shadow-none'
           }}
           size="lg"
         />
@@ -292,7 +292,7 @@ export function IntegrationsStep() {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-2 text-[#9CF35B] text-sm font-medium"
+          className="flex items-center gap-2 text-[#E93841] text-sm font-medium"
         >
           <Check className="w-4 h-4" />
           <span>{connectedIntegrations.length} integration{connectedIntegrations.length > 1 ? 's' : ''} connected</span>
@@ -303,10 +303,10 @@ export function IntegrationsStep() {
       <div className="space-y-8 max-h-[50vh] overflow-y-auto custom-scrollbar pr-2">
         {Object.entries(filteredCategories).map(([key, category]) => (
           <div key={key} className="space-y-4">
-            <h3 className="text-sm font-medium text-gray-400 uppercase tracking-wider flex items-center gap-2">
+            <h3 className="text-sm font-medium text-neutral-400 uppercase tracking-wider flex items-center gap-2">
               {category.label}
               {key === 'google' && (
-                <span className="px-2 py-0.5 bg-[#9CF35B]/10 text-[#9CF35B] text-xs rounded-full normal-case">
+                <span className="px-2 py-0.5 bg-[#E93841]/10 text-[#E93841] text-xs rounded-full normal-case">
                   OAuth Ready
                 </span>
               )}
@@ -321,8 +321,8 @@ export function IntegrationsStep() {
                     key={integration.id}
                     className={`relative p-5 rounded-2xl border transition-all ${
                       isConnected
-                        ? 'bg-[#9CF35B]/5 border-[#9CF35B]/30'
-                        : 'bg-gray-900/50 border-gray-800 hover:border-gray-700'
+                        ? 'bg-[#E93841]/5 border-[#E93841]/30'
+                        : 'bg-white/[0.03] border-white/[0.06] hover:border-gray-700'
                     }`}
                     whileHover={{ scale: 1.01 }}
                   >
@@ -333,7 +333,7 @@ export function IntegrationsStep() {
                           initial={{ scale: 0 }}
                           animate={{ scale: 1 }}
                           exit={{ scale: 0 }}
-                          className="absolute top-3 right-3 w-6 h-6 rounded-full bg-[#9CF35B] flex items-center justify-center"
+                          className="absolute top-3 right-3 w-6 h-6 rounded-full bg-[#E93841] flex items-center justify-center"
                         >
                           <Check className="w-4 h-4 text-black" />
                         </motion.div>
@@ -355,7 +355,7 @@ export function IntegrationsStep() {
                     <h4 className={`font-semibold mb-1 ${isConnected ? 'text-white' : 'text-gray-200'}`}>
                       {integration.name}
                     </h4>
-                    <p className="text-sm text-gray-500 mb-4">
+                    <p className="text-sm text-neutral-500 mb-4">
                       {integration.description}
                     </p>
 
@@ -366,10 +366,10 @@ export function IntegrationsStep() {
                       isDisabled={isConnecting}
                       className={`w-full font-medium ${
                         isConnected
-                          ? 'bg-[#9CF35B]/10 text-[#9CF35B] border border-[#9CF35B]/30'
+                          ? 'bg-[#E93841]/10 text-[#E93841] border border-[#E93841]/30'
                           : integration.oauthSupported
-                          ? 'bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-black'
-                          : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                          ? 'bg-white text-black'
+                          : 'bg-gray-800 text-neutral-300 hover:bg-gray-700'
                       }`}
                       startContent={
                         isConnecting ? (
@@ -393,7 +393,7 @@ export function IntegrationsStep() {
 
                     {/* OAuth badge */}
                     {integration.oauthSupported && !isConnected && (
-                      <p className="text-xs text-gray-500 mt-2 text-center">
+                      <p className="text-xs text-neutral-500 mt-2 text-center">
                         Secure OAuth 2.0
                       </p>
                     )}
@@ -405,7 +405,7 @@ export function IntegrationsStep() {
         ))}
         
         {Object.keys(filteredCategories).length === 0 && (
-          <div className="text-center py-8 text-gray-500">
+          <div className="text-center py-8 text-neutral-500">
             No integrations found matching "{search}"
           </div>
         )}
@@ -418,7 +418,7 @@ export function IntegrationsStep() {
         variant="light"
         onPress={prevStep}
         startContent={<ArrowLeft className="w-4 h-4" />}
-        className="text-gray-400 hover:text-white"
+        className="text-neutral-400 hover:text-white"
       >
         Back
       </Button>
@@ -428,7 +428,7 @@ export function IntegrationsStep() {
           <Button
             variant="light"
             onPress={handleContinue}
-            className="text-gray-400 hover:text-white"
+            className="text-neutral-400 hover:text-white"
           >
             Skip for now
           </Button>
@@ -437,7 +437,7 @@ export function IntegrationsStep() {
         <Button
           onPress={handleContinue}
           endContent={<ArrowRight className="w-4 h-4" />}
-          className="font-semibold px-8 bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-black"
+          className="font-semibold px-8 bg-white text-black"
         >
           {connectedIntegrations.length > 0 ? 'Continue' : 'Next'}
         </Button>

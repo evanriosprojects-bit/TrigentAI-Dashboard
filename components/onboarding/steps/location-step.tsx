@@ -296,7 +296,7 @@ export function LocationStep() {
           <MapPin className="w-8 h-8 text-white" />
         </motion.div>
         <h2 className="text-3xl font-bold text-white">Location & Market</h2>
-        <p className="text-gray-400">
+        <p className="text-neutral-400">
           This helps us provide accurate competitive analysis and market insights.
         </p>
       </div>
@@ -305,19 +305,19 @@ export function LocationStep() {
       <motion.button
         onClick={detectPreciseLocation}
         disabled={isPreciseDetecting}
-        className="w-full p-4 rounded-xl border border-gray-800 bg-gray-900/50 hover:bg-gray-900/70 hover:border-[#E93841]/50 transition-all flex items-center justify-center gap-3"
+        className="w-full p-4 rounded-xl border border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.05] hover:border-[#E93841]/50 transition-all flex items-center justify-center gap-3"
         whileHover={{ scale: 1.01 }}
         whileTap={{ scale: 0.99 }}
       >
         {isPreciseDetecting ? (
           <>
             <Spinner size="sm" />
-            <span className="text-gray-300">Detecting your location...</span>
+            <span className="text-neutral-300">Detecting your location...</span>
           </>
         ) : (
           <>
             <Crosshair className="w-5 h-5 text-[#E93841]" />
-            <span className="text-gray-300 font-medium">Detect my precise location</span>
+            <span className="text-neutral-300 font-medium">Detect my precise location</span>
           </>
         )}
       </motion.button>
@@ -338,21 +338,21 @@ export function LocationStep() {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="p-3 rounded-lg bg-[#9CF35B]/10 border border-[#9CF35B]/20"
+          className="p-3 rounded-lg bg-[#E93841]/10 border border-[#E93841]/20"
         >
           <div className="flex items-center gap-3">
             <span className="text-lg">{selectedCountry?.flag}</span>
             <div className="flex-1">
-              <p className="text-[#9CF35B] text-sm font-medium">
+              <p className="text-[#E93841] text-sm font-medium">
                 {location.city ? `${location.city}, ` : ''}{location.state ? `${location.state}, ` : ''}{location.country}
               </p>
               {location.latitude && location.longitude && (
-                <p className="text-gray-500 text-xs">
+                <p className="text-neutral-500 text-xs">
                   GPS: {location.latitude.toFixed(4)}°, {location.longitude.toFixed(4)}°
                 </p>
               )}
             </div>
-            <Check className="w-4 h-4 text-[#9CF35B]" />
+            <Check className="w-4 h-4 text-[#E93841]" />
           </div>
         </motion.div>
       )}
@@ -361,7 +361,7 @@ export function LocationStep() {
       <div className="space-y-6">
         {/* Country Selection */}
         <div className="space-y-2 relative">
-          <label className="text-sm font-medium text-gray-300">Country *</label>
+          <label className="text-sm font-medium text-neutral-300">Country *</label>
           <div 
             className="relative"
             onClick={() => setShowCountryList(true)}
@@ -371,10 +371,10 @@ export function LocationStep() {
               value={showCountryList ? countrySearch : (selectedCountry ? `${selectedCountry.flag} ${selectedCountry.name}` : '')}
               onChange={(e) => setCountrySearch(e.target.value)}
               onFocus={() => setShowCountryList(true)}
-              startContent={<Search className="w-4 h-4 text-gray-400" />}
+              startContent={<Search className="w-4 h-4 text-neutral-400" />}
               classNames={{
-                input: 'bg-transparent text-white placeholder:text-gray-500',
-                inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-[#E93841]/50 focus-within:border-[#E93841] transition-colors cursor-pointer'
+                input: 'bg-transparent text-white placeholder:text-neutral-500',
+                inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-[#E93841]/50 focus-within:border-[#E93841] transition-colors cursor-pointer'
               }}
               size="lg"
             />
@@ -385,7 +385,7 @@ export function LocationStep() {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="absolute z-50 w-full mt-1 bg-gray-900 border border-gray-800 rounded-xl shadow-2xl max-h-64 overflow-y-auto custom-scrollbar"
+              className="absolute z-50 w-full mt-1 bg-gray-900 border border-white/[0.06] rounded-xl shadow-2xl max-h-64 overflow-y-auto custom-scrollbar"
             >
               {filteredCountries.map((country) => (
                 <button
@@ -393,7 +393,7 @@ export function LocationStep() {
                   type="button"
                   onClick={() => handleCountrySelect(country)}
                   className={`w-full px-4 py-3 text-left hover:bg-gray-800 transition-colors flex items-center gap-3 ${
-                    location?.countryCode === country.code ? 'bg-[#E93841]/10 text-white' : 'text-gray-400'
+                    location?.countryCode === country.code ? 'bg-[#E93841]/10 text-white' : 'text-neutral-400'
                   }`}
                 >
                   <span className="text-xl">{country.flag}</span>
@@ -401,7 +401,7 @@ export function LocationStep() {
                 </button>
               ))}
               {filteredCountries.length === 0 && (
-                <div className="px-4 py-3 text-gray-500 text-center">No countries found</div>
+                <div className="px-4 py-3 text-neutral-500 text-center">No countries found</div>
               )}
             </motion.div>
           )}
@@ -409,16 +409,16 @@ export function LocationStep() {
 
         {/* State/Region */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-gray-300">
-            State / Region <span className="text-gray-500">(optional)</span>
+          <label className="text-sm font-medium text-neutral-300">
+            State / Region <span className="text-neutral-500">(optional)</span>
           </label>
           <Input
             placeholder="Enter state or region"
             value={location?.state || ''}
             onChange={(e) => setLocation({ state: e.target.value })}
             classNames={{
-              input: 'bg-transparent text-white placeholder:text-gray-500',
-              inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-[#E93841]/50 focus-within:border-[#E93841] transition-colors'
+              input: 'bg-transparent text-white placeholder:text-neutral-500',
+              inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-[#E93841]/50 focus-within:border-[#E93841] transition-colors'
             }}
             size="lg"
           />
@@ -426,16 +426,16 @@ export function LocationStep() {
 
         {/* City */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-gray-300">
-            City <span className="text-gray-500">(optional)</span>
+          <label className="text-sm font-medium text-neutral-300">
+            City <span className="text-neutral-500">(optional)</span>
           </label>
           <Input
             placeholder="Enter city"
             value={location?.city || ''}
             onChange={(e) => setLocation({ city: e.target.value })}
             classNames={{
-              input: 'bg-transparent text-white placeholder:text-gray-500',
-              inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-[#E93841]/50 focus-within:border-[#E93841] transition-colors'
+              input: 'bg-transparent text-white placeholder:text-neutral-500',
+              inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-[#E93841]/50 focus-within:border-[#E93841] transition-colors'
             }}
             size="lg"
           />
@@ -443,7 +443,7 @@ export function LocationStep() {
 
         {/* Primary Market */}
         <div className="space-y-3">
-          <label className="text-sm font-medium text-gray-300 flex items-center gap-2">
+          <label className="text-sm font-medium text-neutral-300 flex items-center gap-2">
             <Globe2 className="w-4 h-4" />
             Primary Market *
           </label>
@@ -456,14 +456,14 @@ export function LocationStep() {
                 className={`p-4 rounded-xl border text-center transition-all ${
                   location?.primaryMarket === market.id
                     ? 'bg-[#E93841]/10 border-[#E93841] text-white'
-                    : 'bg-gray-900/50 border-gray-800 text-gray-400 hover:border-gray-700'
+                    : 'bg-white/[0.03] border-white/[0.06] text-neutral-400 hover:border-gray-700'
                 }`}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
               >
                 <span className="text-2xl mb-2 block">{market.icon}</span>
                 <span className="font-medium block">{market.label}</span>
-                <span className="text-xs text-gray-500">{market.description}</span>
+                <span className="text-xs text-neutral-500">{market.description}</span>
               </motion.button>
             ))}
           </div>
@@ -485,7 +485,7 @@ export function LocationStep() {
         variant="light"
         onClick={prevStep}
         startContent={<ArrowLeft className="w-4 h-4" />}
-        className="text-gray-400 hover:text-white"
+        className="text-neutral-400 hover:text-white"
       >
         Back
       </Button>
@@ -497,7 +497,7 @@ export function LocationStep() {
         className={`font-semibold px-8 ${
           canProceed()
             ? 'bg-gradient-to-r from-[#E93841] to-[#d42834] text-white'
-            : 'bg-gray-800 text-gray-500'
+            : 'bg-gray-800 text-neutral-500'
         }`}
       >
         Continue

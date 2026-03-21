@@ -36,7 +36,7 @@ export function SummaryStep() {
       icon: User,
       title: 'Profile',
       step: 'profile' as const,
-      color: 'from-[#9CF35B] to-[#7dc959]',
+      color: 'from-[#E93841] to-[#c72d35]',
       items: [
         { label: 'Name', value: profile?.fullName },
         { label: 'Email', value: profile?.email },
@@ -69,7 +69,7 @@ export function SummaryStep() {
       icon: Target,
       title: 'Goals',
       step: 'goals' as const,
-      color: 'from-[#9CF35B] to-[#7dc959]',
+      color: 'from-[#E93841] to-[#c72d35]',
       items: [
         { label: 'Primary Goals', value: selectedGoals.map(g => g.label).join(', ') || '-' },
         { label: 'Stage', value: selectedStage?.label || '-' },
@@ -114,12 +114,12 @@ export function SummaryStep() {
         <motion.div
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
-          className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-[#9CF35B] to-[#7dc959] mb-4"
+          className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-[#E93841] to-[#c72d35] mb-4"
         >
           <Check className="w-8 h-8 text-black" />
         </motion.div>
         <h2 className="text-3xl font-bold text-white">Review Your Setup</h2>
-        <p className="text-gray-400">
+        <p className="text-neutral-400">
           Make sure everything looks good before we create your workspace.
         </p>
       </div>
@@ -132,7 +132,7 @@ export function SummaryStep() {
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="p-5 bg-gray-900/50 border border-gray-800 rounded-xl hover:border-gray-700 transition-colors"
+            className="p-5 bg-white/[0.03] border border-white/[0.06] rounded-xl hover:border-gray-700 transition-colors"
           >
             <div className="flex items-start justify-between">
               <div className="flex items-start gap-4">
@@ -147,8 +147,8 @@ export function SummaryStep() {
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-2">
                     {section.items.map((item) => (
                       <div key={item.label}>
-                        <span className="text-xs text-gray-500 block">{item.label}</span>
-                        <span className="text-sm text-gray-300 font-medium">{item.value || '-'}</span>
+                        <span className="text-xs text-neutral-500 block">{item.label}</span>
+                        <span className="text-sm text-neutral-300 font-medium">{item.value || '-'}</span>
                       </div>
                     ))}
                   </div>
@@ -161,7 +161,7 @@ export function SummaryStep() {
                 variant="light"
                 size="sm"
                 onClick={() => setStep(section.step)}
-                className="text-gray-500 hover:text-white"
+                className="text-neutral-500 hover:text-white"
               >
                 <Edit2 className="w-4 h-4" />
               </Button>
@@ -176,9 +176,9 @@ export function SummaryStep() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
-          className="flex items-center justify-center gap-4 p-4 bg-gray-900/50 rounded-xl border border-gray-800"
+          className="flex items-center justify-center gap-4 p-4 bg-white/[0.03] rounded-xl border border-white/[0.06]"
         >
-          <span className="text-gray-400 text-sm">Brand Color:</span>
+          <span className="text-neutral-400 text-sm">Brand Color:</span>
           <div 
             className="w-8 h-8 rounded-lg shadow-lg"
             style={{ backgroundColor: workspace.brandColor }}
@@ -193,7 +193,7 @@ export function SummaryStep() {
         variant="light"
         onClick={prevStep}
         startContent={<ArrowLeft className="w-4 h-4" />}
-        className="text-gray-400 hover:text-white"
+        className="text-neutral-400 hover:text-white"
       >
         Back
       </Button>
@@ -202,7 +202,7 @@ export function SummaryStep() {
         onClick={nextStep}
         size="lg"
         endContent={<Rocket className="w-5 h-5" />}
-        className="bg-gradient-to-r from-[#9CF35B] to-[#7dc959] text-black font-bold px-10 shadow-lg shadow-[#9CF35B]/20"
+        className="bg-white text-black font-bold px-10 shadow-lg shadow-[#E93841]/20"
       >
         Create Workspace
       </Button>

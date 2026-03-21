@@ -58,13 +58,13 @@ export function SetupAnimation() {
         ...defaults,
         particleCount,
         origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 },
-        colors: ['#9CF35B', '#25C6F7', '#E93841', '#A855F7'],
+        colors: ['#E93841', '#25C6F7', '#E93841', '#A855F7'],
       });
       confetti({
         ...defaults,
         particleCount,
         origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 },
-        colors: ['#9CF35B', '#25C6F7', '#E93841', '#A855F7'],
+        colors: ['#E93841', '#25C6F7', '#E93841', '#A855F7'],
       });
     }, 250);
   }, []);
@@ -108,7 +108,7 @@ export function SetupAnimation() {
         description: `${data.workspace?.workspaceType} workspace for ${industry?.label || 'business'}`,
         ownerId: userId,
         icon: industry?.icon,
-        color: data.workspace?.brandColor || '#9CF35B',
+        color: data.workspace?.brandColor || '#E93841',
         aiInstructions: data.goals?.additionalContext || '',
         settings: {
           visibility: 'private' as const,
@@ -316,7 +316,7 @@ export function SetupAnimation() {
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: 'spring', bounce: 0.5 }}
-              className="w-24 h-24 rounded-full bg-[#9CF35B] flex items-center justify-center shadow-2xl shadow-[#9CF35B]/30"
+              className="w-24 h-24 rounded-full bg-[#E93841] flex items-center justify-center shadow-2xl shadow-[#E93841]/30"
             >
               <Check className="w-12 h-12 text-black" />
             </motion.div>
@@ -324,7 +324,7 @@ export function SetupAnimation() {
               <h2 className="text-3xl font-bold text-white">
                 Welcome to Trigent AI! 🎉
               </h2>
-              <p className="text-gray-400">
+              <p className="text-neutral-400">
                 Your workspace is ready. Redirecting to dashboard...
               </p>
             </div>
@@ -337,19 +337,19 @@ export function SetupAnimation() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5 }}
-        className="p-6 bg-gray-900/50 border border-gray-800 rounded-2xl"
+        className="p-6 bg-white/[0.03] border border-white/[0.06] rounded-2xl"
       >
         <div className="grid grid-cols-3 gap-4 text-center">
           <div>
-            <span className="text-xs text-gray-500 block mb-1">Workspace</span>
+            <span className="text-xs text-neutral-500 block mb-1">Workspace</span>
             <span className="text-white font-medium">{data.workspace?.workspaceName}</span>
           </div>
           <div>
-            <span className="text-xs text-gray-500 block mb-1">Location</span>
+            <span className="text-xs text-neutral-500 block mb-1">Location</span>
             <span className="text-white font-medium">{data.location?.country}</span>
           </div>
           <div>
-            <span className="text-xs text-gray-500 block mb-1">Plan</span>
+            <span className="text-xs text-neutral-500 block mb-1">Plan</span>
             <span className="text-white font-medium">{selectedPlan?.name}</span>
           </div>
         </div>

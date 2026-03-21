@@ -320,9 +320,12 @@ class BIAgent:
 
         # Create the chat with tools (with retry for 429 RESOURCE_EXHAUSTED)
         model_config = self.config.get("model", {})
-        model_name = model_config.get("name", "gemini-3.0-flash")
+        model_name = model_config.get("name", "gemini-2.5-flash")
 
-        # Build tools list: custom function tools + built-in Gemini tools
+        # Build tools list: custom function tools + Google Search grounding
+        # NOTE: Vertex AI restriction — code_execution cannot be combined with
+        # function_declarations or google_search. We keep function tools + google_search
+        # since our custom web_search_tool and visualization_tool provide the core functionality.
         gemini_tools = [
             types.Tool(function_declarations=self._get_tool_declarations(tools))
         ]
@@ -330,8 +333,6 @@ class BIAgent:
         builtin_tools_config = model_config.get("builtin_tools", {})
         if builtin_tools_config.get("google_search", False):
             gemini_tools.append(types.Tool(google_search=types.GoogleSearch()))
-        if builtin_tools_config.get("code_execution", False):
-            gemini_tools.append(types.Tool(code_execution=types.ToolCodeExecution()))
 
         response = await self._call_gemini_with_retry(
             model_name=model_name,
@@ -501,7 +502,7 @@ class BIAgent:
             )
 
             model_config = self.config.get("model", {})
-            model_name = model_config.get("name", "gemini-3.0-flash")
+            model_name = model_config.get("name", "gemini-2.5-flash")
 
             final_response = await self._call_gemini_with_retry(
                 model_name=model_name,
@@ -552,7 +553,7 @@ class BIAgent:
                 )
 
                 model_config = self.config.get("model", {})
-                model_name = model_config.get("name", "gemini-3.0-flash")
+                model_name = model_config.get("name", "gemini-2.5-flash")
 
                 retry_response = await self._call_gemini_with_retry(
                     model_name=model_name,

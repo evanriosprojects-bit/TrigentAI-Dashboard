@@ -8,14 +8,17 @@ agent:
 # Model Configuration
 model:
   provider: "google"
-  name: "gemini-3.0-flash"  # upgraded to Gemini 3 Flash for best reasoning & tool use
+  name: "gemini-2.5-flash"  # best available Flash model on Vertex AI with grounding + code execution
   temperature: 0.2
   max_tokens: 65536
   top_p: 0.95
-  # Built-in Gemini tools (not custom function tools)
+  # Built-in Gemini tools
+  # IMPORTANT: Vertex AI does NOT allow combining google_search or code_execution
+  # with function_declarations in the same request. The agent's custom web_search_tool
+  # provides real-time search capability instead.
   builtin_tools:
-    google_search: true
-    code_execution: true
+    google_search: false
+    code_execution: false
 
 # Agent Capabilities
 capabilities:

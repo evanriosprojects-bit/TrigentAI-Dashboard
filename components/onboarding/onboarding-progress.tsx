@@ -8,9 +8,9 @@ interface OnboardingProgressProps {
 
 export function OnboardingProgress({ progress }: OnboardingProgressProps) {
   return (
-    <div className="relative w-32 h-2 bg-gray-800 rounded-full overflow-hidden">
+    <div className="relative w-32 h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
       <motion.div
-        className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#9CF35B] to-[#7dc959] rounded-full"
+        className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#E93841] to-[#c72d35] rounded-full"
         initial={{ width: 0 }}
         animate={{ width: `${progress}%` }}
         transition={{ duration: 0.5, ease: 'easeOut' }}

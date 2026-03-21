@@ -14,7 +14,7 @@ const workspaceTypes: Array<{ id: WorkspaceType; label: string; description: str
 ];
 
 const brandColors = [
-  { id: 'green', color: '#9CF35B', label: 'Trigent Green' },
+  { id: 'green', color: '#E93841', label: 'Trigent Green' },
   { id: 'blue', color: '#25C6F7', label: 'Ocean Blue' },
   { id: 'red', color: '#E93841', label: 'Bold Red' },
   { id: 'purple', color: '#A855F7', label: 'Royal Purple' },
@@ -229,7 +229,7 @@ export function WorkspaceStep() {
           <Building2 className="w-8 h-8 text-white" />
         </motion.div>
         <h2 className="text-3xl font-bold text-white">Create Your Workspace</h2>
-        <p className="text-gray-400">
+        <p className="text-neutral-400">
           All data, AI usage, and reports will attach to this workspace.
         </p>
       </div>
@@ -238,15 +238,15 @@ export function WorkspaceStep() {
       <div className="space-y-6">
         {/* Workspace Name */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-gray-300">Workspace Name *</label>
+          <label className="text-sm font-medium text-neutral-300">Workspace Name *</label>
           <Input
             placeholder="e.g., My Startup, Personal Research"
             value={workspace?.workspaceName || ''}
             onChange={(e) => setWorkspace({ workspaceName: e.target.value })}
-            startContent={<Building2 className="w-4 h-4 text-gray-400" />}
+            startContent={<Building2 className="w-4 h-4 text-neutral-400" />}
             classNames={{
-              input: 'bg-transparent text-white placeholder:text-gray-500',
-              inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-[#25C6F7]/50 focus-within:border-[#25C6F7] transition-colors'
+              input: 'bg-transparent text-white placeholder:text-neutral-500',
+              inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-[#25C6F7]/50 focus-within:border-[#25C6F7] transition-colors'
             }}
             size="lg"
           />
@@ -255,31 +255,31 @@ export function WorkspaceStep() {
         {/* Business Name & URL (optional) */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-gray-300">
-              Business Name <span className="text-gray-500">(optional)</span>
+            <label className="text-sm font-medium text-neutral-300">
+              Business Name <span className="text-neutral-500">(optional)</span>
             </label>
             <Input
               placeholder="Your company name"
               value={workspace?.businessName || ''}
               onChange={(e) => setWorkspace({ businessName: e.target.value })}
               classNames={{
-                input: 'bg-transparent text-white placeholder:text-gray-500',
-                inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-[#25C6F7]/50 focus-within:border-[#25C6F7] transition-colors'
+                input: 'bg-transparent text-white placeholder:text-neutral-500',
+                inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-[#25C6F7]/50 focus-within:border-[#25C6F7] transition-colors'
               }}
             />
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium text-gray-300">
-              Website URL <span className="text-gray-500">(optional)</span>
+            <label className="text-sm font-medium text-neutral-300">
+              Website URL <span className="text-neutral-500">(optional)</span>
             </label>
             <Input
               placeholder="https://yoursite.com"
               value={workspace?.siteUrl || ''}
               onChange={(e) => setWorkspace({ siteUrl: e.target.value })}
-              startContent={<Globe className="w-4 h-4 text-gray-400" />}
+              startContent={<Globe className="w-4 h-4 text-neutral-400" />}
               classNames={{
-                input: 'bg-transparent text-white placeholder:text-gray-500',
-                inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-[#25C6F7]/50 focus-within:border-[#25C6F7] transition-colors'
+                input: 'bg-transparent text-white placeholder:text-neutral-500',
+                inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-[#25C6F7]/50 focus-within:border-[#25C6F7] transition-colors'
               }}
             />
           </div>
@@ -287,7 +287,7 @@ export function WorkspaceStep() {
 
         {/* Workspace Type */}
         <div className="space-y-3">
-          <label className="text-sm font-medium text-gray-300">Workspace Type *</label>
+          <label className="text-sm font-medium text-neutral-300">Workspace Type *</label>
           <div className="grid grid-cols-4 gap-3">
             {workspaceTypes.map((type) => (
               <motion.button
@@ -297,16 +297,16 @@ export function WorkspaceStep() {
                 className={`p-4 rounded-xl border text-center transition-all ${
                   workspace?.workspaceType === type.id
                     ? 'bg-[#25C6F7]/10 border-[#25C6F7]/40 text-white'
-                    : 'bg-gray-900/50 border-gray-800 text-gray-400 hover:border-gray-700 hover:bg-gray-900/70'
+                    : 'bg-white/[0.03] border-white/[0.06] text-neutral-400 hover:border-gray-700 hover:bg-white/[0.05]'
                 }`}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
               >
-                <span className={`mb-2 block ${workspace?.workspaceType === type.id ? 'text-[#25C6F7]' : 'text-gray-500'}`}>
+                <span className={`mb-2 block ${workspace?.workspaceType === type.id ? 'text-[#25C6F7]' : 'text-neutral-500'}`}>
                   {type.icon}
                 </span>
                 <span className="font-medium text-sm block">{type.label}</span>
-                <span className="text-xs text-gray-500">{type.description}</span>
+                <span className="text-xs text-neutral-500">{type.description}</span>
               </motion.button>
             ))}
           </div>
@@ -314,16 +314,16 @@ export function WorkspaceStep() {
 
         {/* Industry Selection */}
         <div className="space-y-3">
-          <label className="text-sm font-medium text-gray-300">Industry *</label>
+          <label className="text-sm font-medium text-neutral-300">Industry *</label>
           <div className="relative">
             <Input
               placeholder="Search industry..."
               value={industrySearch}
               onChange={(e) => setIndustrySearch(e.target.value)}
-              startContent={<Search className="w-4 h-4 text-gray-400" />}
+              startContent={<Search className="w-4 h-4 text-neutral-400" />}
               classNames={{
-                input: 'bg-transparent text-white placeholder:text-gray-500',
-                inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-gray-700 focus-within:border-[#25C6F7] transition-colors'
+                input: 'bg-transparent text-white placeholder:text-neutral-500',
+                inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-gray-700 focus-within:border-[#25C6F7] transition-colors'
               }}
             />
           </div>
@@ -336,7 +336,7 @@ export function WorkspaceStep() {
                 className={`p-3 rounded-lg border text-left transition-all flex items-center gap-2 ${
                   workspace?.industry === industry.id
                     ? 'bg-[#25C6F7]/10 border-[#25C6F7] text-white'
-                    : 'bg-gray-900/50 border-gray-800 text-gray-400 hover:border-gray-700'
+                    : 'bg-white/[0.03] border-white/[0.06] text-neutral-400 hover:border-gray-700'
                 }`}
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.99 }}
@@ -351,9 +351,9 @@ export function WorkspaceStep() {
         {/* Brand Color */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <label className="text-sm font-medium text-gray-300 flex items-center gap-2">
+            <label className="text-sm font-medium text-neutral-300 flex items-center gap-2">
               <Palette className="w-4 h-4" />
-              Brand Color <span className="text-gray-500">(optional)</span>
+              Brand Color <span className="text-neutral-500">(optional)</span>
             </label>
           </div>
           
@@ -362,19 +362,19 @@ export function WorkspaceStep() {
             <motion.button
               onClick={extractThemeFromUrl}
               disabled={isExtractingTheme}
-              className="w-full py-3 px-4 rounded-xl border border-gray-800 bg-gray-900/50 hover:bg-gray-900/70 hover:border-[#25C6F7]/50 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-3 px-4 rounded-xl border border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.05] hover:border-[#25C6F7]/50 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.99 }}
             >
               {isExtractingTheme ? (
                 <>
                   <Spinner size="sm" color="primary" />
-                  <span className="text-gray-300 text-sm">Detecting theme...</span>
+                  <span className="text-neutral-300 text-sm">Detecting theme...</span>
                 </>
               ) : (
                 <>
                   <Wand2 className="w-4 h-4 text-[#25C6F7]" />
-                  <span className="text-gray-300 text-sm font-medium">Auto-detect from website</span>
+                  <span className="text-neutral-300 text-sm font-medium">Auto-detect from website</span>
                 </>
               )}
             </motion.button>
@@ -389,10 +389,10 @@ export function WorkspaceStep() {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-4 rounded-xl bg-gray-900/70 border border-[#25C6F7]/30"
+              className="p-4 rounded-xl bg-white/[0.05] border border-[#25C6F7]/30"
             >
               <div className="flex items-center justify-between mb-3">
-                <span className="text-sm font-medium text-gray-300">Extracted from your website</span>
+                <span className="text-sm font-medium text-neutral-300">Extracted from your website</span>
                 <button
                   onClick={() => {
                     setExtractedPalette([]);
@@ -400,7 +400,7 @@ export function WorkspaceStep() {
                     setCustomHexInput('');
                     setSecondaryHexInput('');
                   }}
-                  className="text-xs text-gray-500 hover:text-gray-300"
+                  className="text-xs text-neutral-500 hover:text-neutral-300"
                 >
                   Clear
                 </button>
@@ -409,24 +409,24 @@ export function WorkspaceStep() {
               {/* Primary & Secondary Colors */}
               <div className="grid grid-cols-2 gap-3 mb-3">
                 <div className="space-y-1">
-                  <span className="text-xs text-gray-400">Primary</span>
+                  <span className="text-xs text-neutral-400">Primary</span>
                   <div className="flex items-center gap-2">
                     <div 
                       className="w-10 h-10 rounded-lg border border-gray-700"
                       style={{ backgroundColor: customHexInput }}
                     />
-                    <span className="text-sm font-mono text-gray-300">{customHexInput}</span>
+                    <span className="text-sm font-mono text-neutral-300">{customHexInput}</span>
                   </div>
                 </div>
                 {secondaryHexInput && secondaryHexInput !== customHexInput && (
                   <div className="space-y-1">
-                    <span className="text-xs text-gray-400">Secondary</span>
+                    <span className="text-xs text-neutral-400">Secondary</span>
                     <div className="flex items-center gap-2">
                       <div 
                         className="w-10 h-10 rounded-lg border border-gray-700"
                         style={{ backgroundColor: secondaryHexInput }}
                       />
-                      <span className="text-sm font-mono text-gray-300">{secondaryHexInput}</span>
+                      <span className="text-sm font-mono text-neutral-300">{secondaryHexInput}</span>
                     </div>
                   </div>
                 )}
@@ -435,7 +435,7 @@ export function WorkspaceStep() {
               {/* Full Palette */}
               {extractedPalette.length > 2 && (
                 <div className="space-y-2">
-                  <span className="text-xs text-gray-400">Full palette (click to select)</span>
+                  <span className="text-xs text-neutral-400">Full palette (click to select)</span>
                   <div className="flex gap-2">
                     {extractedPalette.map((color, idx) => (
                       <button
@@ -489,13 +489,13 @@ export function WorkspaceStep() {
               className={`w-12 h-12 rounded-xl border-2 border-dashed transition-all flex items-center justify-center ${
                 showCustomColor
                   ? 'border-[#25C6F7] bg-[#25C6F7]/10'
-                  : 'border-gray-700 hover:border-gray-600 bg-gray-900/50'
+                  : 'border-gray-700 hover:border-gray-600 bg-white/[0.03]'
               }`}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               title="Custom color"
             >
-              <Hash className={`w-5 h-5 ${showCustomColor ? 'text-[#25C6F7]' : 'text-gray-500'}`} />
+              <Hash className={`w-5 h-5 ${showCustomColor ? 'text-[#25C6F7]' : 'text-neutral-500'}`} />
             </motion.button>
           </div>
           
@@ -537,8 +537,8 @@ export function WorkspaceStep() {
                     />
                   }
                   classNames={{
-                    input: 'bg-transparent text-white placeholder:text-gray-500 font-mono',
-                    inputWrapper: 'bg-gray-900/50 border border-gray-800 hover:border-[#25C6F7]/50 focus-within:border-[#25C6F7] transition-colors'
+                    input: 'bg-transparent text-white placeholder:text-neutral-500 font-mono',
+                    inputWrapper: 'bg-white/[0.03] border border-white/[0.06] hover:border-[#25C6F7]/50 focus-within:border-[#25C6F7] transition-colors'
                   }}
                 />
               </div>
@@ -546,7 +546,7 @@ export function WorkspaceStep() {
                 <motion.div
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
-                  className="flex items-center gap-2 text-[#9CF35B] text-sm"
+                  className="flex items-center gap-2 text-[#E93841] text-sm"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -566,7 +566,7 @@ export function WorkspaceStep() {
         variant="light"
         onClick={prevStep}
         startContent={<ArrowLeft className="w-4 h-4" />}
-        className="text-gray-400 hover:text-white"
+        className="text-neutral-400 hover:text-white"
       >
         Back
       </Button>
@@ -578,7 +578,7 @@ export function WorkspaceStep() {
         className={`font-semibold px-8 ${
           canProceed()
             ? 'bg-gradient-to-r from-[#25C6F7] to-[#1ab4e0] text-white'
-            : 'bg-gray-800 text-gray-500'
+            : 'bg-gray-800 text-neutral-500'
         }`}
       >
         Continue

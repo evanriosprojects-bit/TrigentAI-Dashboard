@@ -640,7 +640,7 @@ async function callCloudRunAgent(
         created_at: new Date().toISOString(),
       },
       metadata: {
-        model: 'gemini-3.0-flash',
+        model: 'gemini-2.5-flash',
         tokens_used: null,
         latency_ms: latency,
         source: 'cloud_run',
@@ -715,7 +715,7 @@ async function callGeminiDirectly(
   });
 
   // Call Gemini API with Google Search grounding + code execution tools
-  const endpoint = getGeminiEndpoint('gemini-3.0-flash');
+  const endpoint = getGeminiEndpoint('gemini-2.5-flash');
   const requestBody = JSON.stringify({
     contents,
     systemInstruction: {
@@ -784,7 +784,7 @@ async function callGeminiDirectly(
       created_at: new Date().toISOString(),
     },
     metadata: {
-      model: 'gemini-3.0-flash',
+      model: 'gemini-2.5-flash',
       tokens_used: tokensUsed,
       latency_ms: latency,
       source: 'direct_api',
