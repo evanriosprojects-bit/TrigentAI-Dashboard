@@ -124,7 +124,9 @@ export function TrigentChat() {
   const [error, setError] = useState<string | null>(null);
   
   // UI state
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [inputValue, setInputValue] = useState('');
   const [autoEnhancePrompt, setAutoEnhancePrompt] = useState(true);
   const [showAgentMenu, setShowAgentMenu] = useState(false);
@@ -427,7 +429,7 @@ export function TrigentChat() {
 
   // Render empty state
   const renderEmptyState = () => (
-    <div className="flex-1 flex flex-col items-center justify-center p-8">
+    <div className="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -497,12 +499,12 @@ export function TrigentChat() {
 
   // Render chat messages
   const renderMessages = () => (
-    <div className="flex-1 overflow-y-auto p-6 space-y-6">
+    <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-6 max-w-4xl mx-auto w-full">
       <AnimatePresence>
         {messages.map((message) => {
           const agentInfo = getAgentInfo(message.agentId);
           const AgentIcon = agentInfo.icon;
-          
+
           return (
             <motion.div
               key={message.id}
@@ -512,7 +514,7 @@ export function TrigentChat() {
               transition={{ duration: 0.2 }}
               className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
-              <div className={`max-w-[80%] ${message.role === 'user' ? 'order-2' : 'order-1'}`}>
+              <div className={`${message.role === 'user' ? 'max-w-[85%] sm:max-w-[80%]' : 'max-w-[95%] sm:max-w-[80%]'} ${message.role === 'user' ? 'order-2' : 'order-1'}`}>
                 {message.role === 'assistant' && (
                   <div className="flex items-center gap-2 mb-2">
                     <div 
@@ -598,7 +600,14 @@ export function TrigentChat() {
   );
 
   return (
-    <div className="h-full flex bg-[#0a0b08]">
+    <div className="h-full flex bg-[#0a0b08] relative">
+      {/* Mobile overlay */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
       {/* Sidebar */}
       <AnimatePresence>
         {isSidebarOpen && (
@@ -607,7 +616,7 @@ export function TrigentChat() {
             animate={{ width: 280, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full border-r border-white/[0.06] bg-[#060703] flex flex-col overflow-hidden"
+            className="h-full border-r border-white/[0.06] bg-[#060703] flex flex-col overflow-hidden md:relative fixed inset-y-0 left-0 z-40"
           >
             {/* Sidebar Header */}
             <div className="p-4 border-b border-white/[0.06]">

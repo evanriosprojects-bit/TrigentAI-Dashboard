@@ -154,7 +154,9 @@ export function GXAgent() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [activeMode, setActiveMode] = useState<'research' | 'strategy' | 'acquisition'>('research');
   const [deleteConfirmSessionId, setDeleteConfirmSessionId] = useState<string | null>(null);
   const [expandedGroups, setExpandedGroups] = useState({
@@ -234,6 +236,10 @@ export function GXAgent() {
     setMessages(session.messages || []);
     setActiveMode(session.mode);
     setDeleteConfirmSessionId(null);
+    // Close sidebar on mobile after selecting a session
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setIsSidebarOpen(false);
+    }
   }, []);
 
   const deleteSession = useCallback(
@@ -366,7 +372,7 @@ export function GXAgent() {
 
   // ---- Render welcome screen ----
   const renderWelcome = () => (
-    <div className="flex-1 flex flex-col items-center justify-center p-8">
+    <div className="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -435,7 +441,7 @@ export function GXAgent() {
 
   // ---- Render messages ----
   const renderMessages = () => (
-    <div className="flex-1 overflow-y-auto p-6 space-y-5 max-w-4xl mx-auto w-full">
+    <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-5 max-w-4xl mx-auto w-full">
       {messages.map((message, index) => (
         <motion.div
           key={message.id}
@@ -444,7 +450,7 @@ export function GXAgent() {
           transition={{ delay: index * 0.03 }}
           className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
         >
-          <div className={message.role === 'user' ? 'max-w-[70%]' : 'max-w-[85%] w-full'}>
+          <div className={message.role === 'user' ? 'max-w-[85%] sm:max-w-[70%]' : 'max-w-[95%] sm:max-w-[85%] w-full'}>
             {message.role === 'assistant' && (
               <div className="flex items-center gap-2 mb-2">
                 <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#22C55E] to-[#16a34a] flex items-center justify-center flex-shrink-0">
@@ -620,7 +626,14 @@ export function GXAgent() {
   const acquisitionSessions = sessions.filter((s) => s.mode === 'acquisition');
 
   return (
-    <div className="h-full flex bg-gray-50 dark:bg-[#111214]">
+    <div className="h-full flex bg-gray-50 dark:bg-[#111214] relative">
+      {/* Mobile overlay */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
       {/* Sidebar */}
       <AnimatePresence>
         {isSidebarOpen && (
@@ -629,7 +642,7 @@ export function GXAgent() {
             animate={{ width: 260, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full border-r border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] flex flex-col overflow-hidden"
+            className="h-full border-r border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] flex flex-col overflow-hidden md:relative fixed inset-y-0 left-0 z-40"
           >
             {/* Sidebar Header */}
             <div className="p-3 border-b border-black/[0.08] dark:border-white/[0.06]">
@@ -741,7 +754,7 @@ export function GXAgent() {
                 disabled={isProcessing}
               />
               <div className="flex items-center justify-between px-3 pb-2.5">
-                <span className="text-xs text-neutral-400 dark:text-neutral-600">
+                <span className="text-xs text-neutral-400 dark:text-neutral-600 hidden sm:inline">
                   Enter to send · Shift+Enter for new line
                 </span>
                 <button

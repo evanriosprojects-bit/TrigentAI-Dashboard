@@ -204,19 +204,21 @@ export function SettingsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Settings</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Settings</h1>
           <p className="text-gray-600 dark:text-neutral-400 mt-1">
             Manage your account and application preferences
           </p>
         </div>
       </div>
 
-      <Tabs aria-label="Settings options" className="w-full">
+      <Tabs aria-label="Settings options" className="w-full overflow-x-auto"
+        classNames={{ tabList: 'overflow-x-auto flex-nowrap' }}
+      >
         {/* Subscription Tab */}
         <Tab key="subscription" title={
           <div className="flex items-center space-x-2">
             <Crown className="w-4 h-4" />
-            <span>Subscription</span>
+            <span className="hidden sm:inline">Subscription</span>
           </div>
         }>
           <Card className="p-6 mt-6">

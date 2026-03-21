@@ -73,7 +73,9 @@ export function BIAgent() {
   const [connectedServices, setConnectedServices] = useState<string[]>([]);
 
   // UI
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [isFilesModalOpen, setIsFilesModalOpen] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
@@ -636,7 +638,7 @@ export function BIAgent() {
   // ── Render helpers ────────────────────────────────────────────────────────
 
   const renderEmptyState = () => (
-    <div className="flex-1 flex flex-col items-center justify-center p-8">
+    <div className="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -681,7 +683,7 @@ export function BIAgent() {
   );
 
   const renderMessages = () => (
-    <div className="flex-1 overflow-y-auto p-6 space-y-5">
+    <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-5 max-w-4xl mx-auto w-full">
       <AnimatePresence>
         {messages.map((message) => (
           <motion.div
@@ -692,7 +694,7 @@ export function BIAgent() {
             transition={{ duration: 0.2 }}
             className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
-            <div className={`${message.role === 'user' ? 'max-w-[70%]' : 'max-w-[85%]'}`}>
+            <div className={`${message.role === 'user' ? 'max-w-[85%] sm:max-w-[70%]' : 'max-w-[95%] sm:max-w-[85%]'}`}>
               {message.role === 'assistant' && (
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#E93841] to-[#c72d35] flex items-center justify-center">
@@ -816,6 +818,14 @@ export function BIAgent() {
         )}
       </AnimatePresence>
 
+      {/* Mobile overlay */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
+
       {/* Sessions Sidebar */}
       <AnimatePresence>
         {isSidebarOpen && (
@@ -824,7 +834,7 @@ export function BIAgent() {
             animate={{ width: 280, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full border-r border-gray-800 bg-[#060703] flex flex-col overflow-hidden"
+            className="h-full border-r border-gray-800 bg-[#060703] flex flex-col overflow-hidden md:relative fixed inset-y-0 left-0 z-40"
           >
             <div className="p-4 border-b border-gray-800">
               <Button
@@ -857,7 +867,12 @@ export function BIAgent() {
                           ? 'bg-[#E93841]/20 border border-[#E93841]/30'
                           : 'hover:bg-gray-800/50'
                       }`}
-                      onClick={() => setCurrentSessionId(session.id)}
+                      onClick={() => {
+                        setCurrentSessionId(session.id);
+                        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                          setIsSidebarOpen(false);
+                        }
+                      }}
                     >
                       <MessageSquare className="w-4 h-4 text-gray-400 flex-shrink-0" />
 

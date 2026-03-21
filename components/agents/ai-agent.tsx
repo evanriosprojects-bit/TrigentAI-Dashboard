@@ -270,8 +270,10 @@ export function AIAgent() {
   const [error, setError] = useState<string | null>(null);
   const [activeMode, setActiveMode] = useState<'workflow' | 'social'>('workflow');
   
-  // UI state
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  // UI state — collapse sidebar by default on mobile
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [inputValue, setInputValue] = useState('');
   const [showMediaPanel, setShowMediaPanel] = useState(false);
   const [expandedCardPlatforms, setExpandedCardPlatforms] = useState<Record<string, boolean>>({});
@@ -615,18 +617,23 @@ export function AIAgent() {
       const shouldGeneratePosts = activeMode === 'social' && isGenerationIntent(content);
       
       if (shouldGeneratePosts) {
-        // === GENERATION MODE: user explicitly asked to create posts ===
-        const imageResponse = await fetch('/api/agent/ai', {
+        // === GENERATION MODE: call Cloud Run directly to bypass Vercel 60s timeout ===
+        // Image generation takes ~90s; calling through Vercel causes timeout failures
+        const AI_AGENT_URL = process.env.NEXT_PUBLIC_AI_AGENT_URL || 'https://ai-agent-839223681631.us-central1.run.app';
+        const imageResponse = await fetch(`${AI_AGENT_URL}/generate-images`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            action: 'generate_images',
-            userId: user?.id,
-            imagePrompt: finalPrompt,
+            prompt: finalPrompt,
+            count: 3,
+            aspect_ratio: '1:1',
           }),
         });
-        
-        const imageData = await imageResponse.json();
+
+        let imageData: { images?: Array<{ id: string; data: string; mimeType: string; description?: string; style?: string; caption?: string; hashtags?: string }>; description?: string; count?: number } = { images: [] };
+        if (imageResponse.ok) {
+          imageData = await imageResponse.json();
+        }
         
         const captionPrompt = `Based on this request: "${finalPrompt}", generate 3 unique and engaging social media captions with hashtags. ${captionToneInstruction || toneInstruction} Format as JSON array: [{"caption": "...", "hashtags": "#tag1 #tag2 ..."}]`;
         
@@ -1000,7 +1007,7 @@ export function AIAgent() {
                     
                     {/* Social Cards */}
                     {message.metadata?.socialCards && message.metadata.socialCards.length > 0 && (
-                      <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="mt-4 grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 gap-3">
                         {message.metadata.socialCards.map((card, cardIndex) => (
                           <motion.div
                             key={card.id}
@@ -1009,29 +1016,34 @@ export function AIAgent() {
                             transition={{ delay: cardIndex * 0.1 }}
                             className="bg-black/[0.03] dark:bg-white/[0.03] rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.06] hover:border-black/[0.15] dark:border-white/[0.12] transition-colors"
                           >
-                            {(card.image || card.publicUrl) && (
-                              <div className="aspect-square bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.06] relative">
-                                <img 
-                                  src={card.publicUrl || (card.mimeType?.includes('svg') 
-                                    ? `data:image/svg+xml;base64,${card.image}` 
+                            <div className="aspect-square bg-black/[0.05] dark:bg-white/[0.05] relative overflow-hidden">
+                              {(card.image || card.publicUrl) ? (
+                                <img
+                                  src={card.publicUrl || (card.mimeType?.includes('svg')
+                                    ? `data:image/svg+xml;base64,${card.image}`
                                     : `data:${card.mimeType || 'image/png'};base64,${card.image}`)}
                                   alt={card.description || 'Social media post'}
                                   className="w-full h-full object-cover"
+                                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
                                 />
-                                <div className="absolute top-2 right-2 flex items-center gap-1.5">
-                                  <span className="px-2 py-1 bg-black/70 rounded-full text-xs text-white">
-                                    {card.style || `Post ${cardIndex + 1}`}
-                                  </span>
-                                  <button
-                                    onClick={() => { setEditingCard({ messageId: message.id, cardIndex }); setEditCaption(card.caption || ''); setEditHashtags(card.hashtags || ''); }}
-                                    className="p-1 bg-black/70 rounded-full hover:bg-black/90 transition-colors"
-                                    title="Edit caption"
-                                  >
-                                    <Edit2 className="w-3 h-3 text-white" />
-                                  </button>
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <ImageIcon className="w-8 h-8 text-neutral-400 dark:text-neutral-600" />
                                 </div>
+                              )}
+                              <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                                <span className="px-2 py-1 bg-black/70 rounded-full text-xs text-white hidden sm:inline">
+                                  {card.style || `Post ${cardIndex + 1}`}
+                                </span>
+                                <button
+                                  onClick={() => { setEditingCard({ messageId: message.id, cardIndex }); setEditCaption(card.caption || ''); setEditHashtags(card.hashtags || ''); }}
+                                  className="p-1 bg-black/70 rounded-full hover:bg-black/90 transition-colors"
+                                  title="Edit caption"
+                                >
+                                  <Edit2 className="w-3 h-3 text-white" />
+                                </button>
                               </div>
-                            )}
+                            </div>
                             
                             {card.description && (
                               <div className="p-3 bg-black/[0.03] dark:bg-white/[0.03] border-b border-black/[0.08] dark:border-white/[0.06]">
@@ -1039,7 +1051,7 @@ export function AIAgent() {
                               </div>
                             )}
                             
-                            <div className="p-4">
+                            <div className="p-2 sm:p-4">
                               {editingCard?.messageId === message.id && editingCard?.cardIndex === cardIndex ? (
                                 <div className="mb-3 space-y-2">
                                   <textarea
@@ -1241,7 +1253,14 @@ export function AIAgent() {
   };
 
   return (
-    <div className="h-full flex bg-gray-50 dark:bg-[#111214]">
+    <div className="h-full flex bg-gray-50 dark:bg-[#111214] relative">
+      {/* Mobile overlay */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
       {/* Sidebar */}
       <AnimatePresence>
         {isSidebarOpen && (
@@ -1250,7 +1269,7 @@ export function AIAgent() {
             animate={{ width: 260, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full border-r border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] flex flex-col overflow-hidden"
+            className="h-full border-r border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] flex flex-col overflow-hidden md:relative fixed inset-y-0 left-0 z-40"
           >
             {/* Sidebar Header */}
             <div className="p-3 border-b border-black/[0.08] dark:border-white/[0.06]">

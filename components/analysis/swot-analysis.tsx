@@ -209,7 +209,7 @@ export function SWOTAnalysis() {
             <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${theme.primary} flex items-center justify-center`}>
               <TrendingUp className="w-6 h-6 text-white" />
             </div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">SWOT Analysis</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">SWOT Analysis</h1>
           </div>
           <p className="text-gray-600 dark:text-gray-400">
             Strategic analysis of Strengths, Weaknesses, Opportunities, and Threats

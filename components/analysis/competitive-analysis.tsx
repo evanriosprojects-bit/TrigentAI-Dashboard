@@ -181,7 +181,9 @@ export function CompetitiveAnalysis() {
   const [messages, setMessages] = useState<AnalysisMessage[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [activeScope, setActiveScope] = useState<Scope>('local');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [expandedScopes, setExpandedScopes] = useState<Record<Scope, boolean>>({
@@ -298,6 +300,9 @@ export function CompetitiveAnalysis() {
     setMessages(analysis.messages || []);
     setActiveScope(analysis.scope);
     setDeleteConfirmId(null);
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setIsSidebarOpen(false);
+    }
   }, []);
 
   const deleteAnalysis = useCallback(
@@ -476,7 +481,7 @@ export function CompetitiveAnalysis() {
               <p className="text-sm font-medium text-gray-900 dark:text-white">
                 Start a New Analysis
               </p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
                   size="sm"
                   label="Company / Brand *"
@@ -598,7 +603,7 @@ export function CompetitiveAnalysis() {
 
   // ---- Messages ----
   const renderMessages = () => (
-    <div className="flex-1 overflow-y-auto p-6 space-y-5 max-w-4xl mx-auto w-full">
+    <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-5 max-w-4xl mx-auto w-full">
       {messages.map((message, index) => (
         <motion.div
           key={message.id}
@@ -785,7 +790,14 @@ export function CompetitiveAnalysis() {
   const hasAnyAnalyses = analyses.length > 0;
 
   return (
-    <div className="h-full flex bg-gray-50 dark:bg-[#111214]">
+    <div className="h-full flex bg-gray-50 dark:bg-[#111214] relative">
+      {/* Mobile overlay */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
       {/* Sidebar */}
       <AnimatePresence>
         {isSidebarOpen && (
@@ -794,7 +806,7 @@ export function CompetitiveAnalysis() {
             animate={{ width: 260, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full border-r border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] flex flex-col overflow-hidden"
+            className="h-full border-r border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] flex flex-col overflow-hidden md:relative fixed inset-y-0 left-0 z-40 bg-white dark:bg-[#111214]"
           >
             {/* Sidebar Header */}
             <div className="p-3 border-b border-black/[0.08] dark:border-white/[0.06]">
@@ -921,7 +933,7 @@ export function CompetitiveAnalysis() {
               />
               <div className="flex items-center justify-between px-3 pb-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-neutral-400 dark:text-neutral-600">
+                  <span className="text-xs text-neutral-400 dark:text-neutral-600 hidden sm:inline">
                     Enter to send · Shift+Enter for new line
                   </span>
                 </div>
