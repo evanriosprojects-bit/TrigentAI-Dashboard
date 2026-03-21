@@ -154,6 +154,27 @@ Deno.serve(async (req) => {
         .upsert(integrations, { onConflict: 'workspace_id,integration_name' })
     }
 
+    // Send welcome marketing email (fire-and-forget — don't block onboarding if it fails)
+    try {
+      const emailRes = await fetch(
+        `${Deno.env.get('SUPABASE_URL')}/functions/v1/send-marketing-email`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: authHeader,
+            'Content-Type': 'application/json',
+            apikey: Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+          },
+          body: JSON.stringify({ emailType: 'welcome' }),
+        },
+      )
+      if (!emailRes.ok) {
+        console.warn('Welcome email skipped:', await emailRes.text())
+      }
+    } catch (emailErr) {
+      console.warn('Welcome email error (non-fatal):', emailErr.message)
+    }
+
     // Log audit event
     await supabaseClient.rpc('log_audit_event', {
       p_workspace_id: body.workspaceId,

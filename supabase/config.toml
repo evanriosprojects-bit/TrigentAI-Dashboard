@@ -402,3 +402,15 @@ entrypoint = "./functions/schedule-social-post/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/schedule-social-post/*.html" ]
+
+[functions.send-marketing-email]
+enabled = true
+verify_jwt = true
+import_map = "./functions/send-marketing-email/deno.json"
+entrypoint = "./functions/send-marketing-email/index.ts"
+
+[functions.fetch-news]
+enabled = true
+verify_jwt = false
+import_map = "./functions/fetch-news/deno.json"
+entrypoint = "./functions/fetch-news/index.ts"
