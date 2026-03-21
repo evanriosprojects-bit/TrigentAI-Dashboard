@@ -1,28 +1,23 @@
 /**
  * AI Agent API Route
  * 
- * Handles:
- * - Chat messages with Google Generative AI (Gemini 2.0 Flash)
- * - Workflow automation mode
- * - Social media content generation mode
- * - Session management
- * - Message persistence to Supabase
+ * Proxies chat/image requests to the Cloud Run AI Agent backend.
+ * Handles session/message persistence via Supabase.
  * 
  * POST /api/agent/ai
- * - action: 'create_session' | 'chat' | 'get_messages'
+ * - action: 'create_session' | 'chat' | 'get_messages' | 'generate_images'
  * 
  * GET /api/agent/ai
- * - action: 'sessions'
+ * - action: 'sessions' | 'files' | 'images'
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
-// Initialize Supabase client for server-side
+// Supabase
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-// Create client with service role to bypass RLS
 const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   auth: {
     autoRefreshToken: false,
@@ -30,80 +25,12 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   }
 });
 
-// Google AI Configuration
-// Priority: GEMINI_API_KEY (API key) > NEXT_PUBLIC_GEMINI_API_KEY (OAuth token for Vertex AI)
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || 
-                       (process.env.GOOGLE_CLOUD_API_KEY && process.env.GOOGLE_CLOUD_API_KEY !== 'REDACTED_GOOGLE_CLOUD_API_KEY' ? process.env.GOOGLE_CLOUD_API_KEY : null);
-const VERTEX_OAUTH_TOKEN = process.env.NEXT_PUBLIC_GEMINI_API_KEY?.startsWith('ya29.') ? process.env.NEXT_PUBLIC_GEMINI_API_KEY : null;
-const GOOGLE_CLOUD_PROJECT = process.env.GOOGLE_CLOUD_PROJECT || 'trigentai-app';
-const GOOGLE_CLOUD_LOCATION = process.env.GOOGLE_CLOUD_LOCATION || 'us-central1';
+// Cloud Run AI Agent URL
+const AI_AGENT_URL = process.env.AI_AGENT_URL || 'https://ai-agent-839223681631.us-central1.run.app';
 
-// Determine which API to use
-const useVertexAI = !GEMINI_API_KEY && VERTEX_OAUTH_TOKEN && GOOGLE_CLOUD_PROJECT;
-const hasValidCredentials = GEMINI_API_KEY || useVertexAI;
-
-// API Endpoint helper
-function getGeminiEndpoint(model: string): string {
-  if (useVertexAI) {
-    return `https://${GOOGLE_CLOUD_LOCATION}-aiplatform.googleapis.com/v1/projects/${GOOGLE_CLOUD_PROJECT}/locations/${GOOGLE_CLOUD_LOCATION}/publishers/google/models/${model}:generateContent`;
-  }
-  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
-}
-
-function getHeaders(): HeadersInit {
-  if (useVertexAI) {
-    return {
-      'Authorization': `Bearer ${VERTEX_OAUTH_TOKEN}`,
-      'Content-Type': 'application/json',
-    };
-  }
-  return {
-    'Content-Type': 'application/json',
-  };
-}
-
-// System prompts for different modes
-const SYSTEM_PROMPTS = {
-  workflow: `You are TrigentAI's Workflow Automation Agent. Help users create and manage automated business workflows.
-
-Key capabilities:
-- Design workflow automation sequences
-- Create email marketing campaigns
-- Set up customer onboarding flows
-- Automate repetitive tasks
-- Generate process documentation
-
-When creating workflows:
-1. Provide clear step-by-step instructions
-2. Include estimated time for each step
-3. Suggest integrations/tools needed
-4. Define success metrics
-
-Format workflows with numbered steps and clear descriptions using markdown.`,
-
-  social: `You are TrigentAI's Social Media Content Agent. Help users create engaging social media content.
-
-Key capabilities:
-- Generate social media posts for any platform (LinkedIn, Twitter/X, Instagram, Facebook)
-- Create viral-worthy content with hooks
-- Write engaging captions and hashtags
-- Suggest optimal posting times
-- Create content calendars
-
-Always:
-1. Tailor content to the specific platform
-2. Include relevant hashtags (5-10)
-3. Add call-to-action
-4. Keep character limits in mind
-5. Use emojis appropriately
-
-Format with clear sections using markdown.`,
-
-  default: `You are TrigentAI's AI Creative Agent. You help users with creative tasks including 
-content generation, brainstorming, and creative writing.
-
-Be creative, helpful, and use engaging language. Format responses with markdown.`
-};
+// Fallback: direct Gemini API for local dev (when no Cloud Run URL)
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY ||
+  (process.env.GOOGLE_CLOUD_API_KEY && process.env.GOOGLE_CLOUD_API_KEY !== 'REDACTED_GOOGLE_CLOUD_API_KEY' ? process.env.GOOGLE_CLOUD_API_KEY : null);
 
 interface ChatRequest {
   action: 'create_session' | 'chat' | 'get_messages' | 'generate_images';
@@ -151,6 +78,8 @@ export async function POST(request: NextRequest) {
   }
 }
 
+// ---- Session management (Supabase) ----
+
 async function handleCreateSession(userId: string, workspaceId?: string) {
   try {
     const sessionData = {
@@ -169,8 +98,6 @@ async function handleCreateSession(userId: string, workspaceId?: string) {
 
     if (error) {
       console.error('Supabase session creation error:', error);
-      
-      // Fallback: return a local session if Supabase fails
       const localSession = {
         id: `local-${Date.now()}`,
         ...sessionData,
@@ -181,15 +108,12 @@ async function handleCreateSession(userId: string, workspaceId?: string) {
         file_count: 0,
         image_count: 0,
       };
-      
       return NextResponse.json({ session: localSession });
     }
 
     return NextResponse.json({ session: data });
   } catch (error) {
     console.error('Error creating session:', error);
-    
-    // Ultimate fallback
     const fallbackSession = {
       id: `fallback-${Date.now()}`,
       user_id: userId,
@@ -204,7 +128,6 @@ async function handleCreateSession(userId: string, workspaceId?: string) {
       file_count: 0,
       image_count: 0,
     };
-    
     return NextResponse.json({ session: fallbackSession });
   }
 }
@@ -214,7 +137,6 @@ async function handleGetMessages(sessionId: string) {
     return NextResponse.json({ error: 'Session ID required' }, { status: 400 });
   }
 
-  // For local/fallback sessions, return empty messages (they don't persist to DB)
   if (sessionId.startsWith('local-') || sessionId.startsWith('fallback-')) {
     return NextResponse.json({ messages: [] });
   }
@@ -228,199 +150,17 @@ async function handleGetMessages(sessionId: string) {
 
     if (error) {
       console.error('Error getting messages from Supabase:', error);
-      // Return empty array instead of error - allows app to continue working
       return NextResponse.json({ messages: [] });
     }
 
     return NextResponse.json({ messages: data || [] });
   } catch (error) {
     console.error('Error getting messages:', error);
-    // Return empty array as fallback
     return NextResponse.json({ messages: [] });
   }
 }
 
-// Handle image generation request - uses placeholder images for now
-// Real image generation requires Google's Imagen API or similar
-async function handleGenerateImages(userId: string, prompt: string) {
-  if (!prompt) {
-    return NextResponse.json({ error: 'Image prompt required' }, { status: 400 });
-  }
-
-  try {
-    if (!hasValidCredentials) {
-      return NextResponse.json(
-        { error: 'API not configured. Missing credentials.' },
-        { status: 500 }
-      );
-    }
-
-    // Step 1: Enhance the prompt using gemini-2.5-flash
-    console.log('🎨 Step 1: Enhancing prompt with gemini-2.5-flash...');
-    const enhanceEndpoint = getGeminiEndpoint('gemini-2.5-flash');
-    
-    const enhanceResponse = await fetch(enhanceEndpoint, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({
-        contents: [{
-          role: 'user',
-          parts: [{ text: `You are a creative director for social media content.
-
-User's request: "${prompt}"
-
-Create 3 engaging social media captions with hashtags for this topic.
-Each should have:
-- A catchy caption (2-3 sentences)
-- Relevant hashtags (5-7 hashtags)
-- Different tone: Professional, Engaging, Creative
-
-Also describe what visual would work best for each.
-
-Format as JSON array:
-[
-  {"style": "Professional", "caption": "...", "hashtags": "#tag1 #tag2...", "visualConcept": "description of ideal image"},
-  {"style": "Engaging", "caption": "...", "hashtags": "#tag1 #tag2...", "visualConcept": "description of ideal image"},
-  {"style": "Creative", "caption": "...", "hashtags": "#tag1 #tag2...", "visualConcept": "description of ideal image"}
-]
-
-Return ONLY the JSON array.` }],
-        }],
-        generationConfig: {
-          maxOutputTokens: 2048,
-          temperature: 0.8,
-        },
-      }),
-    });
-
-    const enhanceData = await enhanceResponse.json();
-    
-    // Parse enhanced content
-    let socialContent: Array<{ style: string; caption: string; hashtags: string; visualConcept: string }> = [];
-    if (enhanceResponse.ok) {
-      const enhanceText = enhanceData.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      try {
-        const jsonMatch = enhanceText.match(/\[[\s\S]*\]/);
-        if (jsonMatch) {
-          socialContent = JSON.parse(jsonMatch[0]);
-          console.log('✅ Social content generated:', socialContent.length);
-        }
-      } catch (e) {
-        console.warn('Failed to parse social content, using defaults');
-      }
-    }
-    
-    // Fallback content if generation fails
-    if (socialContent.length === 0) {
-      socialContent = [
-        { style: 'Professional', caption: `Discover the future of ${prompt}. Innovation meets excellence.`, hashtags: '#innovation #technology #future #business #growth', visualConcept: 'Modern professional imagery' },
-        { style: 'Engaging', caption: `Ready to transform your world? ${prompt} is here! 🚀`, hashtags: '#exciting #trending #mustsee #viral #amazing', visualConcept: 'Dynamic engaging visuals' },
-        { style: 'Creative', caption: `Think different. Think ${prompt}. ✨`, hashtags: '#creative #inspiration #unique #design #art', visualConcept: 'Creative artistic concept' },
-      ];
-    }
-
-    // Step 2: Generate images using Imagen 3 via Vertex AI
-    console.log('🎨 Step 2: Generating images with Imagen 3...');
-    
-    const images = [];
-    const colors = ['#E93841', '#25C6F7', '#9CF35B'];
-    
-    // Use Vertex AI Imagen endpoint
-    const imagenEndpoint = `https://${GOOGLE_CLOUD_LOCATION}-aiplatform.googleapis.com/v1/projects/${GOOGLE_CLOUD_PROJECT}/locations/${GOOGLE_CLOUD_LOCATION}/publishers/google/models/imagen-3.0-generate-002:predict`;
-    
-    for (let i = 0; i < socialContent.length; i++) {
-      const content = socialContent[i];
-      console.log(`🖼️ Generating image ${i + 1}/${socialContent.length}: ${content.style}`);
-      
-      try {
-        const response = await fetch(imagenEndpoint, {
-          method: 'POST',
-          headers: getHeaders(),
-          body: JSON.stringify({
-            instances: [{
-              prompt: `${content.visualConcept}. Professional social media post about: ${prompt}. Style: ${content.style}, high quality, vibrant, engaging.`,
-            }],
-            parameters: {
-              sampleCount: 1,
-              aspectRatio: '1:1',
-              safetyFilterLevel: 'block_few',
-              personGeneration: 'allow_adult',
-            },
-          }),
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          console.error(`Imagen error for image ${i + 1}:`, data);
-          // Add placeholder on error
-          images.push(createPlaceholderImage(i, content, prompt, colors[i]));
-          continue;
-        }
-
-        // Extract image from Imagen response
-        const predictions = data.predictions || [];
-        if (predictions.length > 0 && predictions[0].bytesBase64Encoded) {
-          images.push({
-            id: `img_${i}`,
-            data: predictions[0].bytesBase64Encoded,
-            mimeType: 'image/png',
-            description: content.visualConcept,
-            style: content.style,
-            caption: content.caption,
-            hashtags: content.hashtags,
-          });
-          console.log(`✅ Image ${i + 1} generated successfully`);
-        } else {
-          console.warn(`No image data in response for image ${i + 1}`);
-          images.push(createPlaceholderImage(i, content, prompt, colors[i]));
-        }
-      } catch (imgError) {
-        console.error(`Error generating image ${i + 1}:`, imgError);
-        images.push(createPlaceholderImage(i, content, prompt, colors[i]));
-      }
-    }
-
-    return NextResponse.json({
-      images,
-      description: `Generated ${images.length} social media post${images.length !== 1 ? 's' : ''} for: "${prompt}"`,
-      count: images.length,
-    });
-  } catch (error) {
-    console.error('Image generation error:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Image generation failed' },
-      { status: 500 }
-    );
-  }
-}
-
-// Helper function to create placeholder images
-function createPlaceholderImage(index: number, content: { style: string; caption: string; hashtags: string; visualConcept: string }, prompt: string, color: string) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-    <defs>
-      <linearGradient id="grad${index}" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" style="stop-color:${color};stop-opacity:1" />
-        <stop offset="100%" style="stop-color:#060703;stop-opacity:1" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="400" fill="url(#grad${index})"/>
-    <text x="200" y="180" font-family="Arial, sans-serif" font-size="20" fill="white" text-anchor="middle" font-weight="bold">Post ${index + 1}</text>
-    <text x="200" y="210" font-family="Arial, sans-serif" font-size="14" fill="rgba(255,255,255,0.8)" text-anchor="middle">${content.style}</text>
-    <circle cx="200" cy="300" r="40" fill="rgba(255,255,255,0.1)"/>
-    <text x="200" y="310" font-family="Arial, sans-serif" font-size="40" fill="white" text-anchor="middle">📸</text>
-  </svg>`;
-  
-  return {
-    id: `img_${index}`,
-    data: Buffer.from(svg).toString('base64'),
-    mimeType: 'image/svg+xml',
-    description: content.visualConcept,
-    style: content.style,
-    caption: content.caption,
-    hashtags: content.hashtags,
-  };
-}
+// ---- Chat: proxy to Cloud Run AI Agent ----
 
 async function handleChat(
   sessionId: string,
@@ -436,39 +176,120 @@ async function handleChat(
     return NextResponse.json({ error: 'Session ID and message required' }, { status: 400 });
   }
 
-  if (!hasValidCredentials) {
+  const startTime = Date.now();
+
+  try {
+    // Try Cloud Run backend first
+    console.log(`[AI Agent] Proxying chat to Cloud Run: ${AI_AGENT_URL}/chat`);
+    
+    const cloudRunResponse = await fetch(`${AI_AGENT_URL}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message,
+        session_id: sessionId,
+        mode: mode || 'workflow',
+      }),
+      signal: AbortSignal.timeout(120000), // 2 min timeout
+    });
+
+    const responseText = await cloudRunResponse.text();
+    let data: any;
+
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      console.error('[AI Agent] Cloud Run returned non-JSON:', responseText.slice(0, 500));
+      // Fall through to fallback
+      return handleChatFallback(sessionId, userId, message, mode, customSystemPrompt, startTime);
+    }
+
+    if (!cloudRunResponse.ok) {
+      console.error('[AI Agent] Cloud Run error:', data);
+      // Fall through to fallback
+      return handleChatFallback(sessionId, userId, message, mode, customSystemPrompt, startTime);
+    }
+
+    const assistantText = data.response || data.text || 'I apologize, but I could not generate a response.';
+    const latency = Date.now() - startTime;
+
+    // Persist messages to Supabase (fire & forget)
+    persistMessages(sessionId, userId, message, assistantText).catch(err => {
+      console.error('[AI Agent] Message persistence error:', err);
+    });
+
+    // If user also wants images generated alongside the chat
+    if (shouldGenerateImages && imagePrompt) {
+      const imageResult = await generateImagesFromCloudRun(imagePrompt);
+      return NextResponse.json({
+        response: assistantText,
+        images: imageResult?.images || [],
+        metadata: {
+          latency_ms: latency,
+          model: data.metadata?.model || 'gemini-3.1-flash-lite-preview',
+          mode: mode || 'default',
+          source: 'cloud_run',
+        },
+      });
+    }
+
+    return NextResponse.json({
+      response: assistantText,
+      metadata: {
+        latency_ms: latency,
+        model: data.metadata?.model || 'gemini-3.1-flash-lite-preview',
+        mode: mode || 'default',
+        source: 'cloud_run',
+      },
+    });
+  } catch (error) {
+    console.error('[AI Agent] Cloud Run request failed:', error);
+    return handleChatFallback(sessionId, userId, message, mode, customSystemPrompt, startTime);
+  }
+}
+
+// Fallback: direct Gemini API call (for local dev or Cloud Run outage)
+async function handleChatFallback(
+  sessionId: string,
+  userId: string,
+  message: string,
+  mode?: 'workflow' | 'social',
+  customSystemPrompt?: string,
+  startTime?: number
+) {
+  const start = startTime || Date.now();
+  
+  if (!GEMINI_API_KEY) {
     return NextResponse.json(
-      { error: 'Gemini API not configured. Missing GEMINI_API_KEY or valid OAuth token.' },
-      { status: 500 }
+      { error: 'AI Agent is temporarily unavailable. Please try again in a moment.' },
+      { status: 503 }
     );
   }
 
-  const startTime = Date.now();
-  
-  // Get the appropriate system prompt
-  const systemPrompt = customSystemPrompt || 
-    (mode ? SYSTEM_PROMPTS[mode] : SYSTEM_PROMPTS.default);
+  console.log('[AI Agent] Using fallback: direct Gemini API');
+
+  const SYSTEM_PROMPTS: Record<string, string> = {
+    workflow: `You are TrigentAI's Workflow Automation Agent. Help users create and manage automated business workflows.
+Key capabilities: Design workflow sequences, create email campaigns, set up onboarding flows, automate tasks, generate process documentation.
+Format workflows with numbered steps and clear descriptions using markdown.`,
+    social: `You are TrigentAI's Social Media Content Agent. Help users create engaging social media content.
+Key capabilities: Generate posts for any platform, create viral content, write captions and hashtags, suggest posting times.
+Tailor content to the specific platform, include relevant hashtags, add call-to-action. Format with markdown.`,
+    default: `You are TrigentAI's AI Creative Agent. You help users with creative tasks including content generation, brainstorming, and creative writing.
+Be creative, helpful, and use engaging language. Format responses with markdown.`
+  };
+
+  const systemPrompt = customSystemPrompt || SYSTEM_PROMPTS[mode || 'default'] || SYSTEM_PROMPTS.default;
 
   try {
-    // Build conversation for Gemini
-    const contents: any[] = [];
-
-    contents.push({
-      role: 'user',
-      parts: [{ text: message }],
-    });
-
-    // Call Gemini API (Vertex AI or Generative Language API)
-    const endpoint = getGeminiEndpoint('gemini-2.5-flash');
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
     
     const response = await fetch(endpoint, {
       method: 'POST',
-      headers: getHeaders(),
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents,
-        systemInstruction: {
-          parts: [{ text: systemPrompt }]
-        },
+        contents: [{ role: 'user', parts: [{ text: message }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
         generationConfig: {
           maxOutputTokens: 8192,
           temperature: 0.8,
@@ -477,10 +298,10 @@ async function handleChat(
     });
 
     const data = await response.json();
-    const latency = Date.now() - startTime;
+    const latency = Date.now() - start;
 
     if (!response.ok) {
-      console.error('Gemini API Error:', data);
+      console.error('[AI Agent Fallback] Gemini API Error:', data);
       return NextResponse.json(
         { error: data.error?.message || 'AI generation failed' },
         { status: 500 }
@@ -490,24 +311,163 @@ async function handleChat(
     const assistantText = data.candidates?.[0]?.content?.parts?.[0]?.text || 
       'I apologize, but I could not generate a response.';
 
+    // Persist messages (fire & forget)
+    persistMessages(sessionId, userId, message, assistantText).catch(() => {});
+
     return NextResponse.json({
       response: assistantText,
       metadata: {
         latency_ms: latency,
         model: 'gemini-2.5-flash',
         mode: mode || 'default',
+        source: 'fallback',
       },
     });
   } catch (error) {
-    console.error('Chat error:', error);
+    console.error('[AI Agent Fallback] Error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Chat failed' },
+      { error: 'AI Agent is temporarily unavailable. Please try again.' },
       { status: 500 }
     );
   }
 }
 
-// Get sessions
+// ---- Image generation: proxy to Cloud Run ----
+
+async function handleGenerateImages(userId: string, prompt: string) {
+  if (!prompt) {
+    return NextResponse.json({ error: 'Image prompt required' }, { status: 400 });
+  }
+
+  try {
+    const result = await generateImagesFromCloudRun(prompt);
+    if (result) {
+      return NextResponse.json(result);
+    }
+
+    // Fallback to placeholder images
+    return NextResponse.json({
+      images: createFallbackImages(prompt),
+      description: `Generated 3 social media posts for: "${prompt}"`,
+      count: 3,
+    });
+  } catch (error) {
+    console.error('Image generation error:', error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Image generation failed' },
+      { status: 500 }
+    );
+  }
+}
+
+async function generateImagesFromCloudRun(prompt: string): Promise<any | null> {
+  try {
+    console.log(`[AI Agent] Proxying image generation to Cloud Run: ${AI_AGENT_URL}/generate-images`);
+
+    const response = await fetch(`${AI_AGENT_URL}/generate-images`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt,
+        count: 3,
+        aspect_ratio: '1:1',
+      }),
+      signal: AbortSignal.timeout(180000), // 3 min for image gen
+    });
+
+    if (!response.ok) {
+      console.error('[AI Agent] Cloud Run image generation error:', response.status);
+      return null;
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('[AI Agent] Cloud Run image generation failed:', error);
+    return null;
+  }
+}
+
+// ---- Helpers ----
+
+function createFallbackImages(prompt: string) {
+  const colors = ['#9CF35B', '#25C6F7', '#E93841'];
+  const styles = ['Professional', 'Engaging', 'Creative'];
+  
+  return styles.map((style, index) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+      <defs>
+        <linearGradient id="g${index}" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:${colors[index]};stop-opacity:1" />
+          <stop offset="100%" style="stop-color:#0a0a0a;stop-opacity:1" />
+        </linearGradient>
+      </defs>
+      <rect width="512" height="512" fill="url(#g${index})" rx="24"/>
+      <text x="256" y="230" font-family="system-ui,sans-serif" font-size="22" fill="white" text-anchor="middle" font-weight="600">Post ${index + 1}</text>
+      <text x="256" y="265" font-family="system-ui,sans-serif" font-size="15" fill="rgba(255,255,255,0.7)" text-anchor="middle">${style}</text>
+      <circle cx="256" cy="360" r="45" fill="rgba(255,255,255,0.08)"/>
+      <text x="256" y="375" font-family="system-ui,sans-serif" font-size="44" text-anchor="middle">📸</text>
+    </svg>`;
+    
+    return {
+      id: `img_${index}`,
+      data: Buffer.from(svg).toString('base64'),
+      mimeType: 'image/svg+xml',
+      description: `${style} visual for: ${prompt}`,
+      style,
+      caption: `${style} social media post about ${prompt}`,
+      hashtags: '#trigentai #social #content',
+    };
+  });
+}
+
+async function persistMessages(sessionId: string, userId: string, userMessage: string, assistantResponse: string) {
+  // Skip persistence for local/fallback sessions
+  if (sessionId.startsWith('local-') || sessionId.startsWith('fallback-')) {
+    return;
+  }
+
+  try {
+    const messages = [
+      {
+        session_id: sessionId,
+        user_id: userId,
+        role: 'user',
+        content: userMessage,
+        agent_type: 'AI',
+      },
+      {
+        session_id: sessionId,
+        user_id: userId,
+        role: 'assistant',
+        content: assistantResponse,
+        agent_type: 'AI',
+      },
+    ];
+
+    const { error } = await supabase
+      .from('chat_messages')
+      .insert(messages);
+
+    if (error) {
+      console.error('[AI Agent] Message persistence error:', error);
+    }
+
+    // Update session activity
+    await supabase
+      .from('agent_sessions')
+      .update({
+        last_activity_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', sessionId);
+  } catch (error) {
+    console.error('[AI Agent] Persistence error:', error);
+  }
+}
+
+// ---- GET handler (sessions, files, images) ----
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const userId = searchParams.get('userId');
@@ -520,7 +480,6 @@ export async function GET(request: NextRequest) {
 
   try {
     if (action === 'sessions') {
-      // Get all AI sessions for user
       const { data, error } = await supabase
         .from('agent_sessions')
         .select('*')
@@ -531,19 +490,16 @@ export async function GET(request: NextRequest) {
 
       if (error) {
         console.error('Error loading sessions:', error);
-        // Return empty array instead of error
         return NextResponse.json({ sessions: [] });
       }
       return NextResponse.json({ sessions: data || [] });
     }
 
     if (action === 'files' && sessionId) {
-      // For local/fallback sessions, return empty files
       if (sessionId.startsWith('local-') || sessionId.startsWith('fallback-')) {
         return NextResponse.json({ files: [] });
       }
 
-      // Get files for session
       const { data, error } = await supabase
         .from('user_files')
         .select('*')
@@ -558,7 +514,6 @@ export async function GET(request: NextRequest) {
     }
 
     if (action === 'images') {
-      // For local/fallback sessions, return empty images
       if (sessionId && (sessionId.startsWith('local-') || sessionId.startsWith('fallback-'))) {
         return NextResponse.json({ images: [] });
       }
@@ -582,17 +537,17 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ images: data || [] });
     }
 
-    // Default: health check
+    // Health check
     return NextResponse.json({
       status: 'ok',
       agent: 'ai',
       version: '2.0.0',
-      description: 'TrigentAI AI Agent with Gemini 2.0 Flash',
-      capabilities: ['chat', 'workflow-automation', 'social-media-generation', 'session-management'],
+      description: 'TrigentAI AI Agent - proxied to Cloud Run',
+      backend_url: AI_AGENT_URL,
+      capabilities: ['chat', 'workflow-automation', 'social-media-generation', 'image-generation', 'session-management'],
     });
   } catch (error) {
     console.error('GET error:', error);
-    // Return appropriate empty response based on action
     if (action === 'sessions') return NextResponse.json({ sessions: [] });
     if (action === 'files') return NextResponse.json({ files: [] });
     if (action === 'images') return NextResponse.json({ images: [] });
