@@ -515,7 +515,7 @@ export function AIAgent() {
                 className={`flex flex-col items-center gap-2 p-4 rounded-xl border transition-all ${
                   isActive
                     ? `border-[${mode.color}] bg-[${mode.color}]/10`
-                    : 'border-gray-700 bg-white/[0.02] hover:bg-white/[0.04]'
+                    : 'border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04]'
                 }`}
                 style={isActive ? { borderColor: mode.color, backgroundColor: `${mode.color}10` } : {}}
               >
@@ -539,10 +539,10 @@ export function AIAgent() {
             <button
               key={index}
               onClick={() => sendMessage(action.prompt)}
-              className="flex items-center gap-3 p-4 rounded-xl border border-gray-700 bg-white/[0.02] hover:bg-white/[0.04] transition-all text-left"
+              className="flex items-center gap-3 p-4 rounded-xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] transition-all text-left"
             >
               <Sparkles className="w-5 h-5 text-[#25C6F7]" />
-              <span className="text-sm text-gray-300">{action.label}</span>
+              <span className="text-sm text-neutral-300">{action.label}</span>
             </button>
           ))}
         </div>
@@ -616,7 +616,7 @@ export function AIAgent() {
                           >
                             {/* Image */}
                             {card.image && (
-                              <div className="aspect-square bg-gray-800 relative">
+                              <div className="aspect-square bg-white/[0.03] border border-white/[0.06] relative">
                                 <img 
                                   src={`data:${card.mimeType || 'image/svg+xml'};base64,${card.image}`}
                                   alt={`Social post ${index + 1}`}
@@ -629,13 +629,13 @@ export function AIAgent() {
                             )}
                             {/* Concept Description */}
                             {card.description && (
-                              <div className="p-3 bg-white/[0.03] border-b border-gray-700">
+                              <div className="p-3 bg-white/[0.03] border-b border-white/[0.06]">
                                 <p className="text-xs text-neutral-400 italic">{card.description}</p>
                               </div>
                             )}
                             {/* Caption */}
                             <div className="p-4">
-                              <p className="text-sm text-gray-200 mb-2 line-clamp-3">
+                              <p className="text-sm text-neutral-200 mb-2 line-clamp-3">
                                 {card.caption}
                               </p>
                               {card.hashtags && (
@@ -716,7 +716,7 @@ export function AIAgent() {
   );
 
   return (
-    <div className="h-full flex bg-[#0a0b08]">
+    <div className="h-full flex bg-[#111214]">
       {/* Sidebar */}
       <AnimatePresence>
         {isSidebarOpen && (
@@ -725,7 +725,7 @@ export function AIAgent() {
             animate={{ width: 280, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full border-r border-white/[0.06] bg-[#060703] flex flex-col overflow-hidden"
+            className="h-full border-r border-white/[0.06] bg-white/[0.02] flex flex-col overflow-hidden"
           >
             {/* Sidebar Header */}
             <div className="p-4 border-b border-white/[0.06]">
@@ -841,9 +841,9 @@ export function AIAgent() {
         {/* Input Area - Fixed at bottom */}
         <div className="flex-shrink-0 p-4 border-t border-white/[0.06]">
           <div className="max-w-4xl mx-auto">
-            <div className="relative flex flex-col rounded-xl bg-white/[0.03] border border-gray-700 focus-within:border-[#25C6F7]/50 transition-colors">
+            <div className="relative flex flex-col rounded-xl bg-white/[0.03] border border-white/[0.06] focus-within:border-[#25C6F7]/50 transition-colors">
               {/* Input Header with Auto-Enhance Toggle */}
-              <div className="flex items-center justify-between px-4 py-2 border-b border-gray-700/50">
+              <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.06]/50">
                 <span className="text-xs text-neutral-400">AI Assistant</span>
                 <button
                   onClick={() => setAutoEnhancePrompt(!autoEnhancePrompt)}
