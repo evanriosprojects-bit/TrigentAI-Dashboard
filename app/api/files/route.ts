@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import * as XLSX from 'xlsx';
 
 // Create admin client with service role (bypasses RLS)
 const supabaseAdmin = createClient(
@@ -113,8 +114,22 @@ export async function POST(request: NextRequest) {
         console.error('[Files API] Error decoding text:', decodeError);
       }
     } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
-      textContent = `[Excel file: ${file.name}. Content requires parsing. File size: ${file.size} bytes]`;
-      console.log(`[Files API] Excel file detected, storing placeholder`);
+      try {
+        const workbook = XLSX.read(buffer, { type: 'buffer' });
+        const sheetTexts: string[] = [];
+        for (const sheetName of workbook.SheetNames) {
+          const sheet = workbook.Sheets[sheetName];
+          const csv = XLSX.utils.sheet_to_csv(sheet, { FS: ',', RS: '\n' });
+          if (csv.trim()) {
+            sheetTexts.push(`=== Sheet: ${sheetName} ===\n${csv}`);
+          }
+        }
+        textContent = sheetTexts.join('\n\n');
+        console.log(`[Files API] Parsed Excel: ${workbook.SheetNames.length} sheets, ${textContent.length} chars`);
+      } catch (xlsxError) {
+        console.error('[Files API] Error parsing Excel:', xlsxError);
+        textContent = `[Excel file: ${file.name}. Parse failed. File size: ${file.size} bytes]`;
+      }
     } else if (fileName.endsWith('.pdf')) {
       textContent = `[PDF file: ${file.name}. Content requires parsing. File size: ${file.size} bytes]`;
       console.log(`[Files API] PDF file detected, storing placeholder`);

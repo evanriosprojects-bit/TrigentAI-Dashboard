@@ -147,29 +147,36 @@ export class DatabaseService {
   // Upsert user (insert or update) - handles case when user doesn't exist
   static async upsertUser(userId: string, userData: Partial<UserRow>) {
     try {
+      const upsertData: Record<string, any> = {
+        id: userId,
+        email: userData.email || '',
+        display_name: userData.display_name || userData.email?.split('@')[0] || 'User',
+        avatar_url: userData.avatar_url,
+        full_name: userData.full_name,
+        role: userData.role,
+        provider: userData.provider || 'email',
+        subscription: userData.subscription || {
+          plan: 'free',
+          status: 'active',
+          start_date: new Date().toISOString(),
+          end_date: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+        },
+        preferences: userData.preferences || {
+          theme: 'dark',
+          notifications: true,
+        },
+        updated_at: new Date().toISOString(),
+      };
+
+      // Only include onboarding_completed if explicitly provided — prevents
+      // background syncs from accidentally resetting a completed state to false.
+      if (userData.onboarding_completed !== undefined) {
+        upsertData.onboarding_completed = userData.onboarding_completed;
+      }
+
       const { data, error } = await db
         .from('users')
-        .upsert({
-          id: userId,
-          email: userData.email || '',
-          display_name: userData.display_name || userData.email?.split('@')[0] || 'User',
-          avatar_url: userData.avatar_url,
-          full_name: userData.full_name,
-          role: userData.role,
-          provider: userData.provider || 'email',
-          subscription: userData.subscription || {
-            plan: 'free',
-            status: 'active',
-            start_date: new Date().toISOString(),
-            end_date: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
-          },
-          preferences: userData.preferences || {
-            theme: 'dark',
-            notifications: true,
-          },
-          onboarding_completed: userData.onboarding_completed || false,
-          updated_at: new Date().toISOString(),
-        } as any, {
+        .upsert(upsertData, {
           onConflict: 'id',
         })
         .select()

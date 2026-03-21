@@ -1,18 +1,23 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Card, CardBody, Button, Input, Switch, Tabs, Tab, Select, SelectItem, Avatar, Chip, Textarea } from '@heroui/react';
 import { User, Lock, Bell, Palette, Database, Key, Shield, Download, Upload, Trash2, Crown, Clock, CheckCircle, Zap, Camera, X, Plus, Globe, MapPin, Linkedin, Github, Twitter, Link as LinkIcon, Image as ImageIcon } from 'lucide-react';
 import { useAuthStore, useAppStore } from '@/lib/store';
 import { useTheme } from 'next-themes';
 import { geminiService } from '@/lib/gemini';
+import { DatabaseService } from '@/lib/database';
+import { useSupabaseAuth } from '@/lib/hooks/use-supabase-auth';
 
 export function SettingsPage() {
   const { user, logout, isTrialExpired, getTrialDaysLeft, updateSubscription } = useAuthStore();
+  const { user: authUser } = useSupabaseAuth();
   const { theme, setTheme } = useTheme();
   const coverInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
-  
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+
   const [notifications, setNotifications] = useState({
     email: true,
     push: false,
@@ -48,6 +53,38 @@ export function SettingsPage() {
   const [testingApi, setTestingApi] = useState(false);
   const [apiTestResult, setApiTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
+  // Load profile data from Supabase on mount
+  useEffect(() => {
+    if (!authUser?.id) return;
+    const loadProfile = async () => {
+      try {
+        const [userProfile, workspaces] = await Promise.all([
+          DatabaseService.getUser(authUser.id),
+          DatabaseService.getUserWorkspaces(authUser.id),
+        ]);
+        const ws = workspaces?.[0];
+        setProfile(prev => ({
+          ...prev,
+          name: userProfile?.full_name || userProfile?.display_name || prev.name,
+          email: userProfile?.email || prev.email,
+          username: userProfile?.display_name?.toLowerCase().replace(/\s+/g, '') || prev.username,
+          company: (ws as any)?.business_name || prev.company,
+          role: userProfile?.role || prev.role,
+          location: ws?.location
+            ? [
+                (ws.location as any).city,
+                (ws.location as any).state,
+                (ws.location as any).country,
+              ].filter(Boolean).join(', ')
+            : prev.location,
+        }));
+      } catch (e) {
+        console.error('Failed to load profile from Supabase:', e);
+      }
+    };
+    loadProfile();
+  }, [authUser?.id]);
+
   const trialDaysLeft = getTrialDaysLeft();
   const isExpired = isTrialExpired();
   const subscriptionType = user?.subscription?.type || 'free';
@@ -61,9 +98,24 @@ export function SettingsPage() {
     alert('Upgraded to Pro! (This is a demo - no actual payment processed)');
   };
 
-  const handleSaveProfile = () => {
-    console.log('Saving profile:', profile);
-    // In a real app, this would update the user profile
+  const handleSaveProfile = async () => {
+    if (!authUser?.id) return;
+    setIsSaving(true);
+    setSaveSuccess(false);
+    try {
+      await DatabaseService.updateUser(authUser.id, {
+        full_name: profile.name,
+        display_name: profile.name,
+        email: profile.email,
+        role: profile.role as any,
+      });
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (e) {
+      console.error('Failed to save profile:', e);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleTestGeminiApi = async () => {
@@ -575,10 +627,16 @@ export function SettingsPage() {
                 </div>
                 
                 {/* Save Button */}
-                <div className="flex justify-end mt-8 pt-6 border-t border-gray-800">
-                  <Button 
+                <div className="flex justify-end items-center gap-4 mt-8 pt-6 border-t border-gray-800">
+                  {saveSuccess && (
+                    <span className="text-sm text-[#9CF35B] flex items-center gap-1">
+                      <CheckCircle className="w-4 h-4" /> Saved successfully
+                    </span>
+                  )}
+                  <Button
                     className="bg-[#9CF35B] text-gray-900 font-medium hover:bg-[#8ae34a] px-8"
                     onPress={handleSaveProfile}
+                    isLoading={isSaving}
                   >
                     Save Changes
                   </Button>

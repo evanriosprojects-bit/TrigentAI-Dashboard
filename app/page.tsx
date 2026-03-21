@@ -99,13 +99,29 @@ export default function Home() {
     };
   }, [authLoading, user?.id, isAuthenticated]);
 
-  // Also trigger when auth loading finishes
+  // Re-run initialization if auth loading state changes while init is pending
   useEffect(() => {
-    if (!authLoading && !isReady) {
-      // Auth finished loading, we can proceed
-      setIsReady(true);
+    if (!authLoading && !isReady && initRef.current) {
+      // Auth just finished — re-trigger initialization logic inline
+      const run = async () => {
+        if (user && isAuthenticated) {
+          try {
+            if (isOnboardingComplete) {
+              DatabaseService.completeOnboarding(user.id).catch(() => {});
+            } else {
+              const userProfile = await DatabaseService.getUser(user.id);
+              if (userProfile?.onboarding_completed === true) {
+                completeOnboarding();
+                setStep('completed');
+              }
+            }
+          } catch (_) { /* ignore */ }
+        }
+        setIsReady(true);
+      };
+      run();
     }
-  }, [authLoading, isReady]);
+  }, [authLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Loading state - show for maximum 1.5 seconds
   if (!isReady) {

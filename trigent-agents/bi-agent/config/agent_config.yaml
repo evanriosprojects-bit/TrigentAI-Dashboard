@@ -8,9 +8,9 @@ agent:
 # Model Configuration
 model:
   provider: "google"
-  name: "gemini-2.0-flash"  # or gemini-1.5-pro for complex tasks
-  temperature: 0.3
-  max_tokens: 8192
+  name: "gemini-2.5-flash"  # upgraded from gemini-2.0-flash for better reasoning
+  temperature: 0.2
+  max_tokens: 16384
   top_p: 0.95
 
 # Agent Capabilities
