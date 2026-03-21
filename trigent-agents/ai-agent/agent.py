@@ -2,9 +2,13 @@
 TrigentAI Creative AI Agent
 Built with Google ADK pattern - mirrors BI Agent architecture.
 
+Models:
+- Text: gemini-3.1-flash-lite-preview (fastest, cost-efficient, global endpoint)
+- Image: gemini-2.5-flash-image (native Gemini image gen, us-central1, v1beta1)
+
 Supports two modes:
 1. Workflow Automation - create automated business workflows
-2. Social Media - generate content with AI-generated images (Imagen 3)
+2. Social Media - generate content with AI-generated images
 """
 
 import logging
@@ -32,15 +36,15 @@ GOOGLE_CLOUD_LOCATION = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
 class AIAgent:
     """
     TrigentAI Creative AI Agent.
-    Uses Gemini 2.5 Flash for text and Imagen 3 for images.
+    Uses Gemini 3.1 Flash-Lite for text and Gemini 2.5 Flash Image for images.
     """
 
     def __init__(self):
         """Initialize the AI Agent with config, prompt, and tools."""
         self.config = self._load_config()
         self.system_prompt = self._load_system_prompt()
-        self.text_model = self.config.get("model", {}).get("text_model", "gemini-2.5-flash")
-        self.image_model = self.config.get("model", {}).get("image_model", "imagen-3.0-generate-002")
+        self.text_model = self.config.get("model", {}).get("text_model", "gemini-3.1-flash-lite-preview")
+        self.image_model = self.config.get("model", {}).get("image_model", "gemini-2.5-flash-image")
         self.temperature = self.config.get("model", {}).get("temperature", 0.8)
         self.max_tokens = self.config.get("model", {}).get("max_tokens", 8192)
 
@@ -97,13 +101,33 @@ class AIAgent:
         credentials.refresh(auth_req)
         return credentials.token
 
-    def _get_gemini_endpoint(self) -> str:
-        """Get the Vertex AI Gemini endpoint."""
-        return (
-            f"https://{GOOGLE_CLOUD_LOCATION}-aiplatform.googleapis.com/v1/"
-            f"projects/{GOOGLE_CLOUD_PROJECT}/locations/{GOOGLE_CLOUD_LOCATION}/"
-            f"publishers/google/models/{self.text_model}:generateContent"
-        )
+    def _get_gemini_endpoint(self, model: str = "") -> str:
+        """Get the Vertex AI Gemini endpoint.
+        
+        gemini-3.1-flash-lite-preview requires global endpoint.
+        gemini-2.5-flash-image requires v1beta1 API on us-central1.
+        """
+        mdl = model or self.text_model
+        if "3.1" in mdl:
+            # 3.1 models are only on the global endpoint
+            return (
+                f"https://aiplatform.googleapis.com/v1beta1/"
+                f"projects/{GOOGLE_CLOUD_PROJECT}/locations/global/"
+                f"publishers/google/models/{mdl}:generateContent"
+            )
+        elif "flash-image" in mdl:
+            # Image generation models use v1beta1 regional
+            return (
+                f"https://{GOOGLE_CLOUD_LOCATION}-aiplatform.googleapis.com/v1beta1/"
+                f"projects/{GOOGLE_CLOUD_PROJECT}/locations/{GOOGLE_CLOUD_LOCATION}/"
+                f"publishers/google/models/{mdl}:generateContent"
+            )
+        else:
+            return (
+                f"https://{GOOGLE_CLOUD_LOCATION}-aiplatform.googleapis.com/v1/"
+                f"projects/{GOOGLE_CLOUD_PROJECT}/locations/{GOOGLE_CLOUD_LOCATION}/"
+                f"publishers/google/models/{mdl}:generateContent"
+            )
 
     async def _call_gemini(
         self,

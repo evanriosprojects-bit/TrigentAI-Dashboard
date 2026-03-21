@@ -8,8 +8,8 @@ agent:
 # Model Configuration  
 model:
   provider: "google"
-  text_model: "gemini-2.5-flash"
-  image_model: "imagen-3.0-generate-002"
+  text_model: "gemini-3.1-flash-lite-preview"  # fastest cost-efficient model (global endpoint)
+  image_model: "gemini-2.5-flash-image"  # native Gemini image generation (v1beta1)
   temperature: 0.8
   max_tokens: 8192
   top_p: 0.95
