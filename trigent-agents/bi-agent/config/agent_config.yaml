@@ -8,10 +8,14 @@ agent:
 # Model Configuration
 model:
   provider: "google"
-  name: "gemini-2.5-flash"  # upgraded from gemini-2.0-flash for better reasoning
+  name: "gemini-3.0-flash"  # upgraded to Gemini 3 Flash for best reasoning & tool use
   temperature: 0.2
-  max_tokens: 16384
+  max_tokens: 65536
   top_p: 0.95
+  # Built-in Gemini tools (not custom function tools)
+  builtin_tools:
+    google_search: true
+    code_execution: true
 
 # Agent Capabilities
 capabilities:

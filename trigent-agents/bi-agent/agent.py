@@ -320,7 +320,18 @@ class BIAgent:
 
         # Create the chat with tools (with retry for 429 RESOURCE_EXHAUSTED)
         model_config = self.config.get("model", {})
-        model_name = model_config.get("name", "gemini-2.0-flash")
+        model_name = model_config.get("name", "gemini-3.0-flash")
+
+        # Build tools list: custom function tools + built-in Gemini tools
+        gemini_tools = [
+            types.Tool(function_declarations=self._get_tool_declarations(tools))
+        ]
+        # Add Google Search grounding if enabled in config
+        builtin_tools_config = model_config.get("builtin_tools", {})
+        if builtin_tools_config.get("google_search", False):
+            gemini_tools.append(types.Tool(google_search=types.GoogleSearch()))
+        if builtin_tools_config.get("code_execution", False):
+            gemini_tools.append(types.Tool(code_execution=types.ToolCodeExecution()))
 
         response = await self._call_gemini_with_retry(
             model_name=model_name,
@@ -328,10 +339,8 @@ class BIAgent:
             config=types.GenerateContentConfig(
                 system_instruction=self.system_prompt,
                 temperature=model_config.get("temperature", 0.3),
-                max_output_tokens=model_config.get("max_tokens", 8192),
-                tools=[
-                    types.Tool(function_declarations=self._get_tool_declarations(tools))
-                ],
+                max_output_tokens=model_config.get("max_tokens", 65536),
+                tools=gemini_tools,
             ),
         )
 
@@ -492,7 +501,7 @@ class BIAgent:
             )
 
             model_config = self.config.get("model", {})
-            model_name = model_config.get("name", "gemini-2.0-flash")
+            model_name = model_config.get("name", "gemini-3.0-flash")
 
             final_response = await self._call_gemini_with_retry(
                 model_name=model_name,
@@ -500,7 +509,7 @@ class BIAgent:
                 config=types.GenerateContentConfig(
                     system_instruction=self.system_prompt,
                     temperature=model_config.get("temperature", 0.3),
-                    max_output_tokens=model_config.get("max_tokens", 8192),
+                    max_output_tokens=model_config.get("max_tokens", 65536),
                 ),
             )
 
@@ -543,7 +552,7 @@ class BIAgent:
                 )
 
                 model_config = self.config.get("model", {})
-                model_name = model_config.get("name", "gemini-2.0-flash")
+                model_name = model_config.get("name", "gemini-3.0-flash")
 
                 retry_response = await self._call_gemini_with_retry(
                     model_name=model_name,
@@ -551,7 +560,7 @@ class BIAgent:
                     config=types.GenerateContentConfig(
                         system_instruction=self.system_prompt,
                         temperature=0.1,  # Lower temperature for reliable function calling
-                        max_output_tokens=model_config.get("max_tokens", 8192),
+                        max_output_tokens=model_config.get("max_tokens", 65536),
                         tools=[
                             types.Tool(function_declarations=self._get_tool_declarations(tools))
                         ],
