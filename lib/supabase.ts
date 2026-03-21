@@ -164,13 +164,12 @@ export const supabase = getSupabaseClient();
 
 // Helper function to get the correct redirect URL for OAuth
 function getRedirectUrl(): string {
-  // Use absolute URL with proper protocol
   if (typeof window !== 'undefined') {
-    const baseUrl = window.location.origin;
-    return `${baseUrl}/auth/callback`;
+    return `${window.location.origin}/auth/callback`;
   }
-  // Fallback for server-side
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/callback`;
+  // Server-side fallback — use the app URL, not the Supabase URL
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://trigentai.com';
+  return `${appUrl}/auth/callback`;
 }
 
 // Auth helper functions
