@@ -44,7 +44,7 @@ class AIAgent:
         self.config = self._load_config()
         self.system_prompt = self._load_system_prompt()
         self.text_model = self.config.get("model", {}).get("text_model", "gemini-3.1-flash-lite-preview")
-        self.image_model = self.config.get("model", {}).get("image_model", "gemini-2.5-flash-image")
+        self.image_model = self.config.get("model", {}).get("image_model", "gemini-3.1-flash-image-preview")
         self.temperature = self.config.get("model", {}).get("temperature", 0.8)
         self.max_tokens = self.config.get("model", {}).get("max_tokens", 8192)
 

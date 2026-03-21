@@ -2,7 +2,9 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { Button, ScrollShadow } from '@heroui/react';
-import { Send, Plus, MessageSquare, Sparkles, X, Trash2, PanelLeftClose, PanelLeft, AlertCircle, Wand2, Share2, Workflow, Bot, Zap, ChevronDown, ChevronRight, Palette, PenTool, Save, Type, ImageIcon, ExternalLink, FolderOpen } from 'lucide-react';
+import { Send, Plus, MessageSquare, Sparkles, X, Trash2, PanelLeftClose, PanelLeft, AlertCircle, Wand2, Share2, Workflow, Bot, Zap, ChevronDown, ChevronRight, Palette, PenTool, Save, Type, ImageIcon, ExternalLink, FolderOpen, Edit2, Check } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/lib/store';
 import { generateId } from '@/lib/utils';
@@ -10,28 +12,59 @@ import { agentThemes } from '@/lib/theme';
 import AILoadingState from '@/components/ui/ai-loading-state';
 import { ConnectorDropdown } from '@/components/ui/connector-dropdown';
 
-// Improved markdown rendering helper
-const renderMarkdown = (text: string) => {
-  if (!text) return '';
-  
-  let html = text
-    .replace(/```([\s\S]*?)```/g, '<pre class="bg-gray-900 p-3 rounded-lg my-2 overflow-x-auto"><code>$1</code></pre>')
-    .replace(/`([^`]+)`/g, '<code class="bg-gray-700 px-1.5 py-0.5 rounded text-[#9CF35B]">$1</code>')
-    .replace(/^### (.+)$/gm, '<h3 class="text-base font-semibold mt-4 mb-2 text-white">$1</h3>')
-    .replace(/^## (.+)$/gm, '<h2 class="text-lg font-semibold mt-4 mb-2 text-white">$1</h2>')
-    .replace(/^# (.+)$/gm, '<h1 class="text-xl font-bold mt-4 mb-2 text-white">$1</h1>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-white">$1</strong>')
-    .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>')
-    .replace(/^[\s]*[-*] (.+)$/gm, '<li class="ml-4 mb-1">$1</li>')
-    .replace(/^[\s]*\d+\. (.+)$/gm, '<li class="ml-4 mb-1">$1</li>')
-    .replace(/(<li[^>]*>.*?<\/li>\n?)+/g, '<ul class="list-disc list-inside my-2 space-y-1">$&</ul>')
-    .replace(/\n(?![\s]*<)/g, '<br/>')
-    .replace(/<br\/><br\/>/g, '</p><p class="mb-2">')
-    .replace(/<br\/><\/li>/g, '</li>')
-    .replace(/<br\/><ul/g, '<ul');
-  
-  return html;
-};
+// Proper markdown message component using react-markdown
+const MarkdownMessage = ({ content }: { content: string }) => (
+  <ReactMarkdown
+    remarkPlugins={[remarkGfm]}
+    components={{
+      h1: ({ children }) => <h1 className="text-xl font-bold mt-4 mb-2 text-white">{children}</h1>,
+      h2: ({ children }) => <h2 className="text-lg font-semibold mt-4 mb-2 text-white">{children}</h2>,
+      h3: ({ children }) => <h3 className="text-base font-semibold mt-3 mb-1.5 text-white">{children}</h3>,
+      h4: ({ children }) => <h4 className="text-sm font-semibold mt-3 mb-1 text-neutral-700 dark:text-neutral-200">{children}</h4>,
+      p: ({ children }) => <p className="mb-2 leading-relaxed text-neutral-700 dark:text-neutral-200">{children}</p>,
+      strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
+      em: ({ children }) => <em className="italic text-neutral-400 dark:text-neutral-300">{children}</em>,
+      ul: ({ children }) => <ul className="list-disc list-inside my-2 space-y-1 text-neutral-700 dark:text-neutral-200">{children}</ul>,
+      ol: ({ children }) => <ol className="list-decimal list-inside my-2 space-y-1 text-neutral-700 dark:text-neutral-200">{children}</ol>,
+      li: ({ children }) => <li className="ml-2 leading-relaxed">{children}</li>,
+      blockquote: ({ children }) => (
+        <blockquote className="border-l-2 border-[#25C6F7]/60 pl-4 my-3 text-neutral-400 dark:text-neutral-400 italic">{children}</blockquote>
+      ),
+      code: ({ className, children, ...props }) => {
+        const isBlock = className?.includes('language-');
+        if (isBlock) {
+          return (
+            <pre className="bg-[#0a0b08] border border-black/[0.10] dark:border-white/[0.08] rounded-lg p-4 my-3 overflow-x-auto">
+              <code className="text-sm text-[#9CF35B] font-mono whitespace-pre">{children}</code>
+            </pre>
+          );
+        }
+        return (
+          <code className="bg-black/[0.08] dark:bg-white/[0.08] px-1.5 py-0.5 rounded text-[#9CF35B] text-sm font-mono" {...props}>
+            {children}
+          </code>
+        );
+      },
+      table: ({ children }) => (
+        <div className="overflow-x-auto my-3">
+          <table className="w-full text-sm border-collapse">{children}</table>
+        </div>
+      ),
+      thead: ({ children }) => <thead className="border-b border-black/[0.12] dark:border-white/[0.1]">{children}</thead>,
+      th: ({ children }) => <th className="px-3 py-2 text-left font-semibold text-white text-xs uppercase tracking-wider">{children}</th>,
+      td: ({ children }) => <td className="px-3 py-2 text-neutral-400 dark:text-neutral-300 border-b border-white/[0.04]">{children}</td>,
+      tr: ({ children }) => <tr className="hover:bg-black/[0.02] dark:bg-white/[0.02] transition-colors">{children}</tr>,
+      a: ({ href, children }) => (
+        <a href={href} target="_blank" rel="noopener noreferrer" className="text-[#25C6F7] hover:underline">
+          {children}
+        </a>
+      ),
+      hr: () => <hr className="border-black/[0.10] dark:border-white/[0.08] my-4" />,
+    }}
+  >
+    {content}
+  </ReactMarkdown>
+);
 
 // Types
 interface ChatSession {
@@ -249,6 +282,14 @@ export function AIAgent() {
   const [sidebarFilter, setSidebarFilter] = useState<'all' | 'workflow' | 'social'>('all');
   const [workflowExpanded, setWorkflowExpanded] = useState(true);
   const [socialExpanded, setSocialExpanded] = useState(true);
+
+  // Delete confirmation
+  const [deleteConfirmSessionId, setDeleteConfirmSessionId] = useState<string | null>(null);
+
+  // Social card editing state
+  const [editingCard, setEditingCard] = useState<{ messageId: string; cardIndex: number } | null>(null);
+  const [editCaption, setEditCaption] = useState('');
+  const [editHashtags, setEditHashtags] = useState('');
   
   // Tone picker state
   const [showTonePicker, setShowTonePicker] = useState(false);
@@ -420,6 +461,27 @@ export function AIAgent() {
       }
     }
   }, [sessions, activeSession, saveSessions]);
+
+  // ---- Update a social card's caption/hashtags ----
+  const updateSocialCard = useCallback((messageId: string, cardIndex: number, caption: string, hashtags: string) => {
+    const updatedMessages = messages.map(msg => {
+      if (msg.id !== messageId || !msg.metadata?.socialCards) return msg;
+      const updatedCards = msg.metadata.socialCards.map((card, idx) =>
+        idx === cardIndex ? { ...card, caption, hashtags } : card
+      );
+      return { ...msg, metadata: { ...msg.metadata, socialCards: updatedCards } };
+    });
+    setMessages(updatedMessages);
+
+    // Persist to session
+    if (activeSession) {
+      const updatedSession = { ...activeSession, messages: updatedMessages, updatedAt: new Date().toISOString() };
+      const updatedSessions = sessions.map(s => s.id === activeSession.id ? updatedSession : s);
+      saveSessions(updatedSessions);
+      setActiveSession(updatedSession);
+    }
+    setEditingCard(null);
+  }, [messages, activeSession, sessions, saveSessions]);
 
   // ---- Upload image to Supabase Storage ----
   const uploadImageToSupabase = async (base64Data: string, mimeType: string, sessionId: string, index: number): Promise<{ storagePath: string; publicUrl: string } | null> => {
@@ -718,22 +780,22 @@ export function AIAgent() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute bottom-full left-0 mb-2 w-80 bg-[#1a1b1e] border border-white/[0.08] rounded-xl shadow-2xl overflow-hidden z-50"
+            className="absolute bottom-full left-0 mb-2 w-80 bg-[#1a1b1e] border border-black/[0.10] dark:border-white/[0.08] rounded-xl shadow-2xl overflow-hidden z-50"
           >
             {/* Header */}
-            <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-black/[0.08] dark:border-white/[0.06] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Palette className="w-4 h-4 text-[#25C6F7]" />
                 <span className="text-sm font-medium text-white">Prompt Tone</span>
               </div>
-              <button onClick={() => setShowTonePicker(false)} className="text-neutral-400 hover:text-white">
+              <button onClick={() => setShowTonePicker(false)} className="text-neutral-400 dark:text-neutral-400 hover:text-white">
                 <X className="w-4 h-4" />
               </button>
             </div>
             
             {/* General tones */}
             <div className="p-3">
-              <p className="text-xs text-neutral-500 mb-2 uppercase tracking-wider">Prompt Tone</p>
+              <p className="text-xs text-neutral-400 dark:text-neutral-500 mb-2 uppercase tracking-wider">Prompt Tone</p>
               <div className="grid grid-cols-2 gap-1.5">
                 {generalTones.map(tone => (
                   <button
@@ -744,7 +806,7 @@ export function AIAgent() {
                     className={`text-left px-3 py-2 rounded-lg text-xs transition-all ${
                       selectedTone?.id === tone.id
                         ? 'bg-[#25C6F7]/20 border border-[#25C6F7]/40 text-[#25C6F7]'
-                        : 'bg-white/[0.03] border border-transparent hover:bg-white/[0.06] text-neutral-300'
+                        : 'bg-black/[0.03] dark:bg-white/[0.03] border border-transparent hover:bg-black/[0.06] dark:bg-white/[0.06] text-neutral-400 dark:text-neutral-300'
                     }`}
                   >
                     <span className="font-medium">{tone.name}</span>
@@ -757,7 +819,7 @@ export function AIAgent() {
             {/* Caption tone (only in social mode) */}
             {activeMode === 'social' && (
               <div className="px-3 pb-3">
-                <p className="text-xs text-neutral-500 mb-2 uppercase tracking-wider">Caption Tone</p>
+                <p className="text-xs text-neutral-400 dark:text-neutral-500 mb-2 uppercase tracking-wider">Caption Tone</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {captionTones.map(tone => (
                     <button
@@ -768,7 +830,7 @@ export function AIAgent() {
                       className={`text-left px-3 py-2 rounded-lg text-xs transition-all ${
                         captionTone?.id === tone.id
                           ? 'bg-[#9CF35B]/20 border border-[#9CF35B]/40 text-[#9CF35B]'
-                          : 'bg-white/[0.03] border border-transparent hover:bg-white/[0.06] text-neutral-300'
+                          : 'bg-black/[0.03] dark:bg-white/[0.03] border border-transparent hover:bg-black/[0.06] dark:bg-white/[0.06] text-neutral-400 dark:text-neutral-300'
                       }`}
                     >
                       <span className="font-medium">{tone.name}</span>
@@ -779,20 +841,20 @@ export function AIAgent() {
             )}
             
             {/* Custom tone form */}
-            <div className="px-3 pb-3 border-t border-white/[0.06] pt-3">
+            <div className="px-3 pb-3 border-t border-black/[0.08] dark:border-white/[0.06] pt-3">
               {showCustomToneForm ? (
                 <div className="space-y-2">
                   <input
                     value={customToneName}
                     onChange={e => setCustomToneName(e.target.value)}
                     placeholder="Tone name (e.g. My Brand Voice)"
-                    className="w-full px-3 py-2 bg-white/[0.03] border border-white/[0.08] rounded-lg text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#25C6F7]/50"
+                    className="w-full px-3 py-2 bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.10] dark:border-white/[0.08] rounded-lg text-xs text-white placeholder:text-neutral-400 dark:text-neutral-500 focus:outline-none focus:border-[#25C6F7]/50"
                   />
                   <textarea
                     value={customToneDesc}
                     onChange={e => setCustomToneDesc(e.target.value)}
                     placeholder="Describe the tone (e.g. Friendly, expert, uses tech jargon...)"
-                    className="w-full px-3 py-2 bg-white/[0.03] border border-white/[0.08] rounded-lg text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#25C6F7]/50 resize-none"
+                    className="w-full px-3 py-2 bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.10] dark:border-white/[0.08] rounded-lg text-xs text-white placeholder:text-neutral-400 dark:text-neutral-500 focus:outline-none focus:border-[#25C6F7]/50 resize-none"
                     rows={2}
                   />
                   <div className="flex gap-2">
@@ -806,7 +868,7 @@ export function AIAgent() {
                     </button>
                     <button
                       onClick={() => { setShowCustomToneForm(false); setCustomToneName(''); setCustomToneDesc(''); }}
-                      className="px-3 py-1.5 text-neutral-400 hover:text-white text-xs"
+                      className="px-3 py-1.5 text-neutral-400 dark:text-neutral-400 hover:text-white text-xs"
                     >
                       Cancel
                     </button>
@@ -815,7 +877,7 @@ export function AIAgent() {
               ) : (
                 <button
                   onClick={() => setShowCustomToneForm(true)}
-                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-white/[0.03] border border-dashed border-white/[0.1] rounded-lg text-xs text-neutral-400 hover:text-white hover:border-white/[0.2] transition-all"
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-black/[0.03] dark:bg-white/[0.03] border border-dashed border-black/[0.12] dark:border-white/[0.1] rounded-lg text-xs text-neutral-400 dark:text-neutral-400 hover:text-white hover:border-black/[0.15] dark:border-white/[0.2] transition-all"
                 >
                   <PenTool className="w-3 h-3" />
                   Create Custom Tone
@@ -840,7 +902,7 @@ export function AIAgent() {
           <Bot className="w-10 h-10 text-white" />
         </div>
         <h2 className="text-2xl font-bold text-white mb-3">AI Creative Agent</h2>
-        <p className="text-neutral-400 mb-8">
+        <p className="text-neutral-400 dark:text-neutral-400 mb-8">
           Create automated workflows or generate social media content with AI-powered images.
         </p>
         
@@ -855,17 +917,17 @@ export function AIAgent() {
                 onClick={() => switchMode(mode.id as 'workflow' | 'social')}
                 className={`flex flex-col items-center gap-2 p-4 rounded-xl border transition-all ${
                   isActive 
-                    ? `border-white/20 bg-white/[0.05]` 
-                    : 'border-transparent bg-white/[0.02] hover:bg-white/[0.04]'
+                    ? `border-white/20 bg-black/[0.05] dark:bg-white/[0.05]` 
+                    : 'border-transparent bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/[0.04] dark:bg-white/[0.04]'
                 }`}
               >
                 <div
                   className={`w-12 h-12 rounded-xl flex items-center justify-center`}
                   style={{ backgroundColor: isActive ? mode.color : '#374151' }}
                 >
-                  <Icon className={`w-6 h-6 ${isActive ? 'text-white' : 'text-neutral-400'}`} />
+                  <Icon className={`w-6 h-6 ${isActive ? 'text-white' : 'text-neutral-400 dark:text-neutral-400'}`} />
                 </div>
-                <span className={`text-sm font-medium ${isActive ? 'text-white' : 'text-neutral-400'}`}>
+                <span className={`text-sm font-medium ${isActive ? 'text-white' : 'text-neutral-400 dark:text-neutral-400'}`}>
                   {mode.name}
                 </span>
               </button>
@@ -879,10 +941,10 @@ export function AIAgent() {
             <button
               key={index}
               onClick={() => { setInputValue(action.prompt); }}
-              className="flex items-center gap-3 p-4 rounded-xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] transition-all text-left"
+              className="flex items-center gap-3 p-4 rounded-xl border border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/[0.04] dark:bg-white/[0.04] transition-all text-left"
             >
               <Sparkles className="w-5 h-5 text-[#25C6F7]" />
-              <span className="text-sm text-neutral-300">{action.label}</span>
+              <span className="text-sm text-neutral-400 dark:text-neutral-300">{action.label}</span>
             </button>
           ))}
         </div>
@@ -907,7 +969,7 @@ export function AIAgent() {
                   <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#25C6F7] to-[#1a9fd4] flex items-center justify-center">
                     <Bot className="w-3 h-3 text-white" />
                   </div>
-                  <span className="text-xs text-neutral-400">AI Agent</span>
+                  <span className="text-xs text-neutral-400 dark:text-neutral-400">AI Agent</span>
                   {message.metadata?.mode && (
                     <span 
                       className="text-xs px-2 py-0.5 rounded-full"
@@ -925,7 +987,7 @@ export function AIAgent() {
               <div className={`rounded-2xl p-4 ${
                 message.role === 'user' 
                   ? 'bg-[#25C6F7] text-white' 
-                  : 'bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm text-neutral-200'
+                  : 'bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.06] backdrop-blur-sm text-neutral-700 dark:text-neutral-200'
               }`}>
                 {message.role === 'assistant' ? (
                   <>
@@ -935,10 +997,7 @@ export function AIAgent() {
                       </div>
                     )}
                     
-                    <div
-                      className="prose prose-invert max-w-none"
-                      dangerouslySetInnerHTML={{ __html: renderMarkdown(message.content) }}
-                    />
+                    <MarkdownMessage content={message.content} />
                     
                     {/* Social Cards */}
                     {message.metadata?.socialCards && message.metadata.socialCards.length > 0 && (
@@ -949,10 +1008,10 @@ export function AIAgent() {
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ delay: cardIndex * 0.1 }}
-                            className="bg-white/[0.03] rounded-xl overflow-hidden border border-white/[0.06] hover:border-white/[0.12] transition-colors"
+                            className="bg-black/[0.03] dark:bg-white/[0.03] rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.06] hover:border-black/[0.15] dark:border-white/[0.12] transition-colors"
                           >
                             {(card.image || card.publicUrl) && (
-                              <div className="aspect-square bg-white/[0.03] border border-white/[0.06] relative">
+                              <div className="aspect-square bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.06] relative">
                                 <img 
                                   src={card.publicUrl || (card.mimeType?.includes('svg') 
                                     ? `data:image/svg+xml;base64,${card.image}` 
@@ -960,30 +1019,73 @@ export function AIAgent() {
                                   alt={card.description || 'Social media post'}
                                   className="w-full h-full object-cover"
                                 />
-                                <div className="absolute top-2 right-2 px-2 py-1 bg-black/70 rounded-full text-xs text-white">
-                                  {card.style || `Post ${cardIndex + 1}`}
+                                <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                                  <span className="px-2 py-1 bg-black/70 rounded-full text-xs text-white">
+                                    {card.style || `Post ${cardIndex + 1}`}
+                                  </span>
+                                  <button
+                                    onClick={() => { setEditingCard({ messageId: message.id, cardIndex }); setEditCaption(card.caption || ''); setEditHashtags(card.hashtags || ''); }}
+                                    className="p-1 bg-black/70 rounded-full hover:bg-black/90 transition-colors"
+                                    title="Edit caption"
+                                  >
+                                    <Edit2 className="w-3 h-3 text-white" />
+                                  </button>
                                 </div>
                               </div>
                             )}
                             
                             {card.description && (
-                              <div className="p-3 bg-white/[0.03] border-b border-white/[0.06]">
-                                <p className="text-xs text-neutral-400 italic">{card.description}</p>
+                              <div className="p-3 bg-black/[0.03] dark:bg-white/[0.03] border-b border-black/[0.08] dark:border-white/[0.06]">
+                                <p className="text-xs text-neutral-400 dark:text-neutral-400 italic">{card.description}</p>
                               </div>
                             )}
                             
                             <div className="p-4">
-                              <p className="text-sm text-neutral-200 mb-2 line-clamp-3">
-                                {card.caption}
-                              </p>
-                              {card.hashtags && (
-                                <p className="text-xs text-[#9CF35B] mb-3">
-                                  {card.hashtags}
-                                </p>
+                              {editingCard?.messageId === message.id && editingCard?.cardIndex === cardIndex ? (
+                                <div className="mb-3 space-y-2">
+                                  <textarea
+                                    value={editCaption}
+                                    onChange={(e) => setEditCaption(e.target.value)}
+                                    rows={3}
+                                    className="w-full bg-black/[0.06] dark:bg-white/[0.06] border border-black/[0.15] dark:border-white/[0.12] rounded-lg p-2 text-sm text-neutral-700 dark:text-neutral-200 resize-none focus:outline-none focus:border-[#25C6F7]/50"
+                                    placeholder="Caption..."
+                                  />
+                                  <input
+                                    value={editHashtags}
+                                    onChange={(e) => setEditHashtags(e.target.value)}
+                                    className="w-full bg-black/[0.06] dark:bg-white/[0.06] border border-black/[0.15] dark:border-white/[0.12] rounded-lg p-2 text-xs text-[#9CF35B] focus:outline-none focus:border-[#25C6F7]/50"
+                                    placeholder="#hashtags..."
+                                  />
+                                  <div className="flex gap-2">
+                                    <button
+                                      onClick={() => updateSocialCard(message.id, cardIndex, editCaption, editHashtags)}
+                                      className="flex items-center gap-1 px-3 py-1 bg-[#25C6F7]/20 hover:bg-[#25C6F7]/30 text-[#25C6F7] text-xs rounded-lg transition-colors"
+                                    >
+                                      <Check className="w-3 h-3" /> Save
+                                    </button>
+                                    <button
+                                      onClick={() => setEditingCard(null)}
+                                      className="px-3 py-1 bg-black/[0.05] dark:bg-white/[0.05] hover:bg-black/[0.08] dark:bg-white/[0.08] text-neutral-400 dark:text-neutral-400 text-xs rounded-lg transition-colors"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <p className="text-sm text-neutral-700 dark:text-neutral-200 mb-2 line-clamp-3">
+                                    {card.caption}
+                                  </p>
+                                  {card.hashtags && (
+                                    <p className="text-xs text-[#9CF35B] mb-3">
+                                      {card.hashtags}
+                                    </p>
+                                  )}
+                                </>
                               )}
                               
                               {/* Platform sharing buttons */}
-                              <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+                              <div className="flex items-center justify-center gap-2 pt-2 border-t border-black/[0.08] dark:border-white/[0.06] flex-wrap">
                                 {SOCIAL_PLATFORMS.map((platform) => {
                                   const PlatformIcon = PLATFORM_ICONS[platform.id];
                                   return (
@@ -992,27 +1094,19 @@ export function AIAgent() {
                                       href={platform.getDraftUrl(card.caption, card.hashtags || '')}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="group/platform h-7 rounded-lg flex items-center gap-1.5 text-[10px] font-medium overflow-hidden flex-shrink-0 cursor-pointer transition-all duration-200"
-                                      style={{
-                                        paddingLeft: 5,
-                                        paddingRight: 5,
-                                        backgroundColor: 'rgba(255,255,255,0.04)',
-                                      }}
-                                      whileHover={{
-                                        backgroundColor: `${platform.color}20`,
-                                        paddingRight: 10,
-                                      }}
-                                      title={platform.label}
+                                      className="group/platform h-8 w-8 rounded-lg flex items-center justify-center overflow-hidden flex-shrink-0 cursor-pointer transition-all duration-200 hover:w-auto hover:px-3 hover:gap-1.5"
+                                      style={{ backgroundColor: 'rgba(128,128,128,0.08)' }}
+                                      whileHover={{ backgroundColor: `${platform.color}20` }}
+                                      title={`Post to ${platform.name}`}
                                     >
                                       <span className="flex-shrink-0">
-                                        <PlatformIcon size={16} />
+                                        <PlatformIcon size={15} />
                                       </span>
-                                      <span 
-                                        className="whitespace-nowrap flex items-center gap-1 max-w-0 opacity-0 group-hover/platform:max-w-[140px] group-hover/platform:opacity-100 transition-all duration-200 overflow-hidden"
+                                      <span
+                                        className="whitespace-nowrap text-[10px] font-medium max-w-0 opacity-0 group-hover/platform:max-w-[100px] group-hover/platform:opacity-100 transition-all duration-200 overflow-hidden"
                                         style={{ color: platform.color }}
                                       >
-                                        Post to {platform.name}
-                                        <ExternalLink className="w-2.5 h-2.5 flex-shrink-0" />
+                                        {platform.name}
                                       </span>
                                     </motion.a>
                                   );
@@ -1029,7 +1123,7 @@ export function AIAgent() {
                 )}
               </div>
               
-              <span className="text-xs text-neutral-500 mt-1 block">
+              <span className="text-xs text-neutral-400 dark:text-neutral-500 mt-1 block">
                 {new Date(message.timestamp).toLocaleTimeString()}
               </span>
             </div>
@@ -1040,7 +1134,7 @@ export function AIAgent() {
       {/* Loading state */}
       {isProcessing && (
         <div className="flex justify-start">
-          <div className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm rounded-2xl p-4 min-w-[320px]">
+          <div className="bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.06] backdrop-blur-sm rounded-2xl p-4 min-w-[320px]">
             <AILoadingState customSequences={[
               {
                 status: 'Creating your content',
@@ -1080,12 +1174,12 @@ export function AIAgent() {
       <div className="mb-2">
         <button
           onClick={() => setExpanded(!expanded)}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-white/[0.03] transition-all text-left"
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-black/[0.03] dark:bg-white/[0.03] transition-all text-left"
         >
-          {expanded ? <ChevronDown className="w-3.5 h-3.5 text-neutral-500" /> : <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />}
+          {expanded ? <ChevronDown className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500" /> : <ChevronRight className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500" />}
           <ModeIcon className="w-3.5 h-3.5" style={{ color }} />
-          <span className="text-xs font-medium text-neutral-300 flex-1">{label}</span>
-          <span className="text-[10px] text-neutral-500 bg-white/[0.05] px-1.5 py-0.5 rounded-full">{modeSessions.length}</span>
+          <span className="text-xs font-medium text-neutral-400 dark:text-neutral-300 flex-1">{label}</span>
+          <span className="text-[10px] text-neutral-400 dark:text-neutral-500 bg-black/[0.05] dark:bg-white/[0.05] px-1.5 py-0.5 rounded-full">{modeSessions.length}</span>
         </button>
         
         <AnimatePresence>
@@ -1099,7 +1193,7 @@ export function AIAgent() {
             >
               <div className="space-y-0.5 pl-2">
                 {modeSessions.length === 0 ? (
-                  <p className="text-xs text-neutral-600 px-3 py-2">No conversations</p>
+                  <p className="text-xs text-neutral-400 dark:text-neutral-600 px-3 py-2">No conversations</p>
                 ) : (
                   modeSessions.map((session) => (
                     <div
@@ -1107,22 +1201,35 @@ export function AIAgent() {
                       onClick={() => selectSession(session)}
                       className={`w-full text-left p-2.5 rounded-lg transition-all group cursor-pointer ${
                         activeSession?.id === session.id
-                          ? `bg-white/[0.06] border border-white/[0.1]`
-                          : 'hover:bg-white/[0.03] border border-transparent'
+                          ? `bg-black/[0.06] dark:bg-white/[0.06] border border-black/[0.12] dark:border-white/[0.1]`
+                          : 'hover:bg-black/[0.03] dark:bg-white/[0.03] border border-transparent'
                       }`}
                     >
                       <div className="flex items-center gap-2">
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium text-white truncate">{session.title}</p>
-                          <p className="text-[10px] text-neutral-500">{session.messages?.length || 0} msgs</p>
+                          <p className="text-xs font-medium text-gray-900 dark:text-white truncate">{session.title}</p>
+                          <p className="text-[10px] text-neutral-400 dark:text-neutral-500">{session.messages?.length || 0} msgs</p>
                         </div>
                         <button
-                          onClick={(e) => { e.stopPropagation(); deleteSession(session.id); }}
+                          onClick={(e) => { e.stopPropagation(); setDeleteConfirmSessionId(session.id); }}
                           className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-500/20 rounded transition-all"
                         >
                           <Trash2 className="w-3 h-3 text-red-400" />
                         </button>
                       </div>
+                      {deleteConfirmSessionId === session.id && (
+                        <div className="mt-1.5 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <span className="text-[10px] text-neutral-400 dark:text-neutral-400 flex-1">Delete this chat?</span>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); deleteSession(session.id); setDeleteConfirmSessionId(null); }}
+                            className="text-[10px] px-2 py-0.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded transition-colors"
+                          >Yes</button>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setDeleteConfirmSessionId(null); }}
+                            className="text-[10px] px-2 py-0.5 bg-black/[0.06] dark:bg-white/[0.06] hover:bg-white/[0.1] text-neutral-400 dark:text-neutral-400 rounded transition-colors"
+                          >No</button>
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -1135,7 +1242,7 @@ export function AIAgent() {
   };
 
   return (
-    <div className="h-full flex bg-[#111214]">
+    <div className="h-full flex bg-gray-50 dark:bg-[#111214]">
       {/* Sidebar */}
       <AnimatePresence>
         {isSidebarOpen && (
@@ -1144,10 +1251,10 @@ export function AIAgent() {
             animate={{ width: 260, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full border-r border-white/[0.06] bg-white/[0.02] flex flex-col overflow-hidden"
+            className="h-full border-r border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] flex flex-col overflow-hidden"
           >
             {/* Sidebar Header */}
-            <div className="p-3 border-b border-white/[0.06]">
+            <div className="p-3 border-b border-black/[0.08] dark:border-white/[0.06]">
               <Button
                 className="w-full bg-gradient-to-r from-[#25C6F7] to-[#1a9fd4] text-white font-medium text-sm"
                 size="sm"
@@ -1166,8 +1273,8 @@ export function AIAgent() {
                   onClick={() => setSidebarFilter(filter)}
                   className={`flex-1 text-[10px] font-medium py-1.5 px-2 rounded-md transition-all capitalize ${
                     sidebarFilter === filter
-                      ? 'bg-white/[0.08] text-white'
-                      : 'text-neutral-500 hover:text-neutral-300 hover:bg-white/[0.03]'
+                      ? 'bg-black/[0.08] dark:bg-white/[0.08] text-white'
+                      : 'text-neutral-400 dark:text-neutral-500 hover:text-neutral-400 dark:text-neutral-300 hover:bg-black/[0.03] dark:bg-white/[0.03]'
                   }`}
                 >
                   {filter === 'all' ? 'All' : MODES[filter].name}
@@ -1179,8 +1286,8 @@ export function AIAgent() {
             <ScrollShadow className="flex-1 p-2">
               {sessions.length === 0 ? (
                 <div className="text-center py-8">
-                  <MessageSquare className="w-8 h-8 mx-auto text-neutral-600 mb-2" />
-                  <p className="text-sm text-neutral-500">No conversations yet</p>
+                  <MessageSquare className="w-8 h-8 mx-auto text-neutral-400 dark:text-neutral-600 mb-2" />
+                  <p className="text-sm text-neutral-400 dark:text-neutral-500">No conversations yet</p>
                 </div>
               ) : (
                 <>
@@ -1200,12 +1307,12 @@ export function AIAgent() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <div className="h-14 border-b border-white/[0.06] flex items-center justify-between px-4">
+        <div className="h-14 border-b border-black/[0.08] dark:border-white/[0.06] flex items-center justify-between px-4">
           <div className="flex items-center gap-3">
             <Button
               isIconOnly
               variant="light"
-              className="text-neutral-400"
+              className="text-neutral-400 dark:text-neutral-400"
               onPress={() => setIsSidebarOpen(!isSidebarOpen)}
             >
               {isSidebarOpen ? <PanelLeftClose className="w-5 h-5" /> : <PanelLeft className="w-5 h-5" />}
@@ -1224,7 +1331,7 @@ export function AIAgent() {
           </div>
           
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 text-sm text-neutral-400">
+            <div className="flex items-center gap-2 text-sm text-neutral-400 dark:text-neutral-400">
               <span>Mode:</span>
               <span className="font-medium" style={{ color: MODES[activeMode].color }}>
                 {MODES[activeMode].name}
@@ -1235,9 +1342,9 @@ export function AIAgent() {
             {activeMode === 'social' && (
               <button
                 onClick={() => setShowMediaPanel(!showMediaPanel)}
-                className="group/media relative h-8 rounded-lg flex items-center gap-1.5 bg-white/[0.04] hover:bg-[#9CF35B]/10 border border-transparent hover:border-[#9CF35B]/30 transition-all duration-200 overflow-hidden px-2"
+                className="group/media relative h-8 rounded-lg flex items-center gap-1.5 bg-black/[0.04] dark:bg-white/[0.04] hover:bg-[#9CF35B]/10 border border-transparent hover:border-[#9CF35B]/30 transition-all duration-200 overflow-hidden px-2"
               >
-                <FolderOpen className="w-4 h-4 text-neutral-400 group-hover/media:text-[#9CF35B] transition-colors flex-shrink-0" />
+                <FolderOpen className="w-4 h-4 text-neutral-400 dark:text-neutral-400 group-hover/media:text-[#9CF35B] transition-colors flex-shrink-0" />
                 {(() => {
                   const mediaCount = messages.reduce((count, msg) => 
                     count + (msg.metadata?.socialCards?.length || 0), 0
@@ -1268,7 +1375,7 @@ export function AIAgent() {
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="border-b border-white/[0.06] bg-white/[0.02] overflow-hidden"
+              className="border-b border-black/[0.08] dark:border-white/[0.06] bg-black/[0.02] dark:bg-white/[0.02] overflow-hidden"
             >
               <div className="p-4">
                 <div className="flex items-center justify-between mb-3">
@@ -1276,7 +1383,7 @@ export function AIAgent() {
                     <ImageIcon className="w-4 h-4 text-[#9CF35B]" />
                     <span className="text-sm font-medium text-white">Generated Media</span>
                   </div>
-                  <button onClick={() => setShowMediaPanel(false)} className="text-neutral-400 hover:text-white">
+                  <button onClick={() => setShowMediaPanel(false)} className="text-neutral-400 dark:text-neutral-400 hover:text-white">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -1284,7 +1391,7 @@ export function AIAgent() {
                   {messages
                     .flatMap(msg => msg.metadata?.socialCards || [])
                     .map((card, i) => (
-                      <div key={i} className="flex-shrink-0 w-24 h-24 rounded-lg overflow-hidden border border-white/[0.06] bg-white/[0.03]">
+                      <div key={i} className="flex-shrink-0 w-24 h-24 rounded-lg overflow-hidden border border-black/[0.08] dark:border-white/[0.06] bg-black/[0.03] dark:bg-white/[0.03]">
                         {(card.image || card.publicUrl) && (
                           <img 
                             src={card.publicUrl || (card.mimeType?.includes('svg') 
@@ -1298,7 +1405,7 @@ export function AIAgent() {
                     ))
                   }
                   {messages.flatMap(msg => msg.metadata?.socialCards || []).length === 0 && (
-                    <p className="text-xs text-neutral-500 py-4">No media generated yet. Ask me to create social media posts!</p>
+                    <p className="text-xs text-neutral-400 dark:text-neutral-500 py-4">No media generated yet. Ask me to create social media posts!</p>
                   )}
                 </div>
               </div>
@@ -1310,13 +1417,13 @@ export function AIAgent() {
         {messages.length === 0 && !isProcessing ? renderEmptyState() : renderMessages()}
         
         {/* Input Area */}
-        <div className="flex-shrink-0 p-4 border-t border-white/[0.06]">
+        <div className="flex-shrink-0 p-4 border-t border-black/[0.08] dark:border-white/[0.06]">
           <div className="max-w-4xl mx-auto">
-            <div className="relative flex flex-col rounded-xl bg-white/[0.03] border border-white/[0.06] focus-within:border-[#25C6F7]/50 transition-colors">
+            <div className="relative flex flex-col rounded-xl bg-black/[0.03] dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.06] focus-within:border-[#25C6F7]/50 transition-colors">
               {/* Input Header with Auto-Enhance & Tone */}
               <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.04]">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-neutral-500">AI Assistant</span>
+                  <span className="text-xs text-neutral-400 dark:text-neutral-500">AI Assistant</span>
                   {selectedTone && (
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#25C6F7]/15 text-[#25C6F7]">
                       {selectedTone.name}
@@ -1337,7 +1444,7 @@ export function AIAgent() {
                       className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                         selectedTone || captionTone
                           ? 'bg-[#25C6F7]/20 text-[#25C6F7] border border-[#25C6F7]/30'
-                          : 'bg-white/[0.03] text-neutral-400 hover:bg-white/[0.06] border border-transparent'
+                          : 'bg-black/[0.03] dark:bg-white/[0.03] text-neutral-400 dark:text-neutral-400 hover:bg-black/[0.06] dark:bg-white/[0.06] border border-transparent'
                       }`}
                     >
                       <Type className="w-3.5 h-3.5" />
@@ -1352,10 +1459,10 @@ export function AIAgent() {
                     className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                       autoEnhancePrompt 
                         ? 'bg-[#9CF35B]/20 text-[#9CF35B] border border-[#9CF35B]/30' 
-                        : 'bg-white/[0.03] text-neutral-400 hover:bg-white/[0.06] border border-transparent'
+                        : 'bg-black/[0.03] dark:bg-white/[0.03] text-neutral-400 dark:text-neutral-400 hover:bg-black/[0.06] dark:bg-white/[0.06] border border-transparent'
                     }`}
                   >
-                    <Zap className={`w-3.5 h-3.5 ${autoEnhancePrompt ? 'text-[#9CF35B]' : 'text-neutral-500'}`} />
+                    <Zap className={`w-3.5 h-3.5 ${autoEnhancePrompt ? 'text-[#9CF35B]' : 'text-neutral-400 dark:text-neutral-500'}`} />
                     Enhance
                     <div className={`w-7 h-3.5 rounded-full transition-colors relative ${autoEnhancePrompt ? 'bg-[#9CF35B]' : 'bg-gray-600'}`}>
                       <div className={`absolute top-0.5 w-2.5 h-2.5 rounded-full bg-white transition-all ${autoEnhancePrompt ? 'left-3.5' : 'left-0.5'}`} />
@@ -1371,7 +1478,7 @@ export function AIAgent() {
                 placeholder={activeMode === 'workflow' 
                   ? "Describe a workflow you want to create..." 
                   : "What social media content do you need?"}
-                className="w-full px-4 py-3 bg-transparent text-white placeholder:text-neutral-500 resize-none focus:outline-none min-h-[52px] max-h-[200px]"
+                className="w-full px-4 py-3 bg-transparent text-white placeholder:text-neutral-400 dark:text-neutral-500 resize-none focus:outline-none min-h-[52px] max-h-[200px]"
                 rows={1}
                 disabled={isProcessing}
               />

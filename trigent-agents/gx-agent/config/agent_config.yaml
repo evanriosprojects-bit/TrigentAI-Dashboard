@@ -1,0 +1,78 @@
+# GX Agent Configuration
+
+agent:
+  name: "TrigentAI Growth Experience Agent"
+  description: "An intelligent growth advisor that helps businesses accelerate growth through market research, competitive analysis, customer acquisition strategies, and revenue optimization."
+  version: "1.0.0"
+
+# Model Configuration
+model:
+  provider: "google"
+  text_model: "gemini-2.5-flash"  # best quality for deep analysis
+  temperature: 0.7
+  max_tokens: 8192
+  top_p: 0.95
+
+# Agent Modes
+modes:
+  research:
+    name: "Market Research"
+    description: "Deep market research, competitive analysis, and trend identification"
+    color: "#A855F7"
+  strategy:
+    name: "Growth Strategy"
+    description: "Data-driven growth strategies and actionable roadmaps"
+    color: "#F59E0B"
+  acquisition:
+    name: "Customer Acquisition"
+    description: "Customer acquisition channels, funnels, and retention playbooks"
+    color: "#10B981"
+
+# Agent Capabilities
+capabilities:
+  - market_research
+  - competitive_analysis
+  - growth_strategy
+  - customer_acquisition
+  - revenue_optimization
+  - trend_analysis
+  - web_search
+
+# Tools Configuration
+tools:
+  web_search_tool:
+    enabled: true
+    max_results: 10
+    provider: "duckduckgo"
+
+  market_research_tool:
+    enabled: true
+    frameworks:
+      - tam_sam_som
+      - pestle
+      - porter_five_forces
+      - swot
+
+  growth_strategy_tool:
+    enabled: true
+    frameworks:
+      - aarrr_pirate_metrics
+      - growth_loops
+      - iceberg_model
+      - okr_alignment
+
+# Memory Configuration
+memory:
+  enabled: true
+  type: "conversation"
+  max_turns: 20
+
+# Logging
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# Rate Limiting
+rate_limits:
+  requests_per_minute: 60
+  tokens_per_minute: 100000

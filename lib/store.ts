@@ -69,12 +69,13 @@ export const useAuthStore = create<AuthState>()(
           return;
         }
         
-        // Initialize trial for new users
+        // Initialize trial based on real account creation date from Supabase
         if (!user.subscription) {
-          const trialStart = new Date();
-          const trialEnd = new Date();
+          // Use the actual account created_at from Supabase auth, not now()
+          const trialStart = new Date(user.created_at || Date.now());
+          const trialEnd = new Date(trialStart);
           trialEnd.setDate(trialStart.getDate() + 7);
-          
+
           user.subscription = {
             type: 'trial',
             trial_start: trialStart.toISOString(),

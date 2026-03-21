@@ -9,7 +9,7 @@ agent:
 model:
   provider: "google"
   text_model: "gemini-3.1-flash-lite-preview"  # fastest cost-efficient model (global endpoint)
-  image_model: "gemini-2.5-flash-image"  # native Gemini image generation (v1beta1)
+  image_model: "gemini-3.1-flash-image-preview"  # Gemini 3.1 Flash Image (global endpoint, v1beta1)
   temperature: 0.8
   max_tokens: 8192
   top_p: 0.95
@@ -46,7 +46,7 @@ tools:
 
   image_generation_tool:
     enabled: true
-    model: "imagen-3.0-generate-002"
+    model: "gemini-3.1-flash-image-preview"
     default_count: 3
     aspect_ratios:
       - "1:1"

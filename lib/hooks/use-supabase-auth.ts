@@ -126,32 +126,26 @@ export function useSupabaseAuth() {
     };
   }, [setUser, storeLogout]);
 
-  // Handle new user creation in database
-  const handleNewUser = async (user: SupabaseUser) => {
-    try {
-      console.log('🔐 handleNewUser called for:', user.email);
-      
-      // Use upsertUser to ensure user profile exists (handles both create and update)
-      const profile = await DatabaseService.upsertUser(user.id, {
-        email: user.email!,
-        display_name: user.user_metadata?.name || user.user_metadata?.full_name || user.email?.split('@')[0],
-        avatar_url: user.user_metadata?.avatar_url,
-        full_name: user.user_metadata?.full_name || user.user_metadata?.name,
-        provider: (user.app_metadata?.provider as any) || 'email',
-      });
-
-      if (profile) {
-        console.log('✅ User profile synced to Supabase:', profile.id);
-        
-        // Update last login time
-        await DatabaseService.updateLastLogin(user.id);
-      } else {
-        console.warn('⚠️ Could not sync user profile to Supabase - check database tables');
+  // Handle new user creation in database — fire-and-forget, never throws
+  const handleNewUser = (user: SupabaseUser) => {
+    // Run async work in background; do not await to avoid blocking auth flow
+    setTimeout(async () => {
+      try {
+        const profile = await DatabaseService.upsertUser(user.id, {
+          email: user.email!,
+          display_name: user.user_metadata?.name || user.user_metadata?.full_name || user.email?.split('@')[0],
+          avatar_url: user.user_metadata?.avatar_url,
+          full_name: user.user_metadata?.full_name || user.user_metadata?.name,
+          provider: (user.app_metadata?.provider as any) || 'email',
+        });
+        if (profile) {
+          // Fire-and-forget last login update
+          DatabaseService.updateLastLogin(user.id).catch(() => {});
+        }
+      } catch {
+        // Silently swallow — lock contention and profile sync are non-fatal
       }
-    } catch (error) {
-      // Non-fatal error - just log it
-      console.warn('❌ Error in handleNewUser:', error);
-    }
+    }, 500); // small delay to let auth settle across tabs
   };
 
   // Sign in methods
